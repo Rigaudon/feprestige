@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.feprestige.com",
       },
+      // OSRS item icons by item id (rank calculator).
+      {
+        protocol: "https",
+        hostname: "static.runelite.net",
+        pathname: "/cache/item/icon/**",
+      },
     ],
   },
 };

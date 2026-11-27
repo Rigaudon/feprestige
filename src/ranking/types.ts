@@ -1,0 +1,83 @@
+// Types for the shared ranking configuration (see ranking-config.schema.json —
+// the schema is the contract; these mirror it) and for the player data the
+// lookup route hands to the browser.
+
+export interface RankDef {
+  key: string;
+  name: string;
+  min_points: number;
+  requires_any_of?: string[];
+  icon_item_id?: number;
+}
+
+export interface PointSourceDef {
+  key: string;
+  name: string;
+  metric: string;
+  strategy: string;
+  params: Record<string, unknown>;
+  enabled?: boolean;
+}
+
+export interface CategoryDef {
+  key: string;
+  name: string;
+}
+
+export type Verification =
+  | { type: "manual" }
+  | { type: "collection_item"; item_id: number; temple_category: string }
+  | { type: "green_log"; temple_category: string; excluded_item_ids?: number[] }
+  | { type: "collection_milestone"; min_slots: number }
+  | { type: "skill"; skills: "all" | string[]; min_level: number };
+
+export interface AchievementDef {
+  key: string;
+  name: string;
+  category: string;
+  points: number;
+  description?: string;
+  enabled?: boolean;
+  exclusive_group?: string;
+  tier?: number;
+  icon_item_id?: number;
+  verification: Verification;
+}
+
+export interface RankingConfig {
+  schema_version: 1;
+  config_version: number;
+  points_name?: string;
+  points_abbr?: string;
+  ranks: RankDef[];
+  point_sources: PointSourceDef[];
+  categories: CategoryDef[];
+  achievements: AchievementDef[];
+}
+
+/** Metric keys the engine knows how to read off PlayerData. */
+export const METRIC_KEYS = [
+  "ehp",
+  "ehb",
+  "ehc",
+  "total_level",
+  "collection_log_slots",
+] as const;
+export type MetricKey = (typeof METRIC_KEYS)[number];
+
+/** Normalised TempleOSRS data for one player, as returned by /api/rank/lookup. */
+export interface PlayerData {
+  rsn: string;
+  /** Temple game mode: 0 main, 1 ironman, 2 ultimate, 3 hardcore. */
+  gameMode: number;
+  metrics: Partial<Record<MetricKey, number>>;
+  /** Skill name -> level. Empty when stats are unavailable. */
+  skills: Record<string, number>;
+  statsAsOf: string | null;
+  /** Collection log items per Temple category, or null if not synced. */
+  clog: { categories: Record<string, number[]>; asOf: string | null } | null;
+  /** Why `clog` is null, when Temple told us. */
+  clogError?: string;
+  /** Full item list of each category a green log needs. */
+  catalog: Record<string, number[]>;
+}

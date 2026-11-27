@@ -41,13 +41,16 @@ export default async function SiteLayout({
     ? [{ title: "Drops", href: "/drops" }]
     : [];
 
+  // Rank calculator — a code route backed by TempleOSRS + src/ranking/config.json.
+  const rankNav = [{ title: "Rank Calculator", href: "/rank-calculator" }];
+
   return (
     <div className="min-h-screen lg:pl-64">
       <CursorGlow />
       <Sidebar
         settings={settings}
         navItems={navItems}
-        extraNav={[...womNav, ...dropsNav]}
+        extraNav={[...womNav, ...dropsNav, ...rankNav]}
       />
       <main className="relative z-10 min-h-screen">{children}</main>
     </div>

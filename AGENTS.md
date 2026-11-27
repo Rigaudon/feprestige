@@ -76,6 +76,8 @@ src/sanity/           client.ts env.ts image.ts queries.ts types.ts + schemaType
 src/discord/          Drops ingest: env client messages sync types (re-hosts images to R2)
 src/wom/              Wise Old Man integration (roster/hiscores/gains)
 src/wiki/             OSRS wiki integration (combat achievements): env ca client sync types
+src/ranking/          Rank calculator: config.json (+ schema) config engine temple types
+src/app/api/rank/lookup/route.ts      public TempleOSRS lookup for the rank calculator
 sanity.config.ts sanity.cli.ts        Studio/CLI config (root)
 next.config.ts open-next.config.ts wrangler.jsonc
 ```
@@ -206,6 +208,30 @@ request **per member**, which can't happen in a page render.
   the ingest from a network that can't reach `feprestige.com` (the dev Mac's corporate proxy 403s
   it). Its `schedule:` is a deliberately light backup — a few batches every 6h — so it can't run
   long enough to race the Cloudflare cron over the manifest.
+
+## Rank calculator — `src/ranking/`
+
+`/rank-calculator`: enter an RSN → see the rank you'd start at, and tick off what the data can't
+verify. A what-if for the new ranking system that **feprestigebot** scores
+(`../feprestigebot`, `services/scoring.py` + `config/default_*.py`).
+
+- **Config is data:** `src/ranking/config.json`, format `ranking-config.schema.json` (v1) — ranks
+  (lowest first, first at 0, optional `requires_any_of` achievement gate), point sources
+  (`metric` × `strategy`, e.g. `linear` multiplier), categories, achievements (points, optional
+  `exclusive_group`+`tier` where only the top earned tier counts, and a `verification` of
+  `manual | collection_item | green_log | collection_milestone | skill`). Designed as the
+  **shared contract** with the bot (mirrors its planned point_sources/ranks-as-data model;
+  decimals as strings). Values were seeded from the bot's defaults — change values here, bump
+  `config_version`. `config.ts` validates at module load, so a bad edit fails the build.
+- **Data:** `GET /api/rank/lookup?rsn=` fetches TempleOSRS server-side (same endpoints/fields as
+  the bot: primary-rate EHP/EHB via `player_stats.php?bosses=1` — without `bosses=1` there's no
+  EHB — plus the clog for just the configured categories, and `categories.php` for green-log
+  catalogs). Cached 10 min per player / 1 day for the catalog. Temple returns errors as HTTP 200
+  `{error:{Code,Message}}`; 402 = not on Temple / clog not synced.
+- **Scoring runs in the browser** (`engine.ts`, pure). Auto-verifiable items Temple confirms are
+  locked-checked; everything else (manual, or not detected/stale) can be ticked. Manual-only
+  exclusive groups (CA tiers) render as a dropdown. Nothing in the engine or UI names a specific
+  source, achievement or rank.
 
 ## Conventions & gotchas (already solved — don't relearn the hard way)
 
