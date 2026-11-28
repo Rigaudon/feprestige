@@ -1,7 +1,7 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 5,
+  "config_version": 6,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
@@ -86,10 +86,6 @@
     {
       "key": "combat_achievements",
       "name": "Combat Achievements"
-    },
-    {
-      "key": "green_logs",
-      "name": "Green Logs"
     },
     {
       "key": "prestige_cosmetics",
@@ -259,116 +255,6 @@
       "icon_url": "https://oldschool.runescape.wiki/images/Tzkal_slayer_helmet.png",
       "verification": {
         "type": "manual"
-      }
-    },
-    {
-      "key": "green_log_doom",
-      "name": "Doom of Mokhaiotl Green Log",
-      "category": "green_logs",
-      "points": 150,
-      "description": "Every Doom of Mokhaiotl slot, excluding the pet.",
-      "icon_item_id": 31115,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "doom_of_mokhaiotl",
-        "excluded_item_ids": [
-          31130
-        ]
-      }
-    },
-    {
-      "key": "green_log_nex",
-      "name": "Nex Green Log",
-      "category": "green_logs",
-      "points": 200,
-      "description": "Every Nex slot, excluding the pet.",
-      "icon_item_id": 26372,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "nex",
-        "excluded_item_ids": [
-          26348
-        ]
-      }
-    },
-    {
-      "key": "green_log_cox",
-      "name": "Chambers of Xeric Green Log",
-      "category": "green_logs",
-      "points": 250,
-      "description": "Every Chambers of Xeric slot, excluding the pet and Xeric's capes.",
-      "icon_item_id": 20997,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "chambers_of_xeric",
-        "excluded_item_ids": [
-          20851,
-          22388,
-          22390,
-          22392,
-          22394,
-          22396
-        ]
-      }
-    },
-    {
-      "key": "green_log_fractured_archive",
-      "name": "Fractured Archive Green Log",
-      "category": "green_logs",
-      "points": 250,
-      "description": "Every Fractured Archive slot, excluding the pet and living records.",
-      "icon_item_id": 34717,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "the_fractured_archive",
-        "excluded_item_ids": [
-          34646,
-          34659,
-          34661,
-          34663,
-          34665,
-          34667
-        ]
-      }
-    },
-    {
-      "key": "green_log_tob",
-      "name": "Theatre of Blood Green Log",
-      "category": "green_logs",
-      "points": 250,
-      "description": "Every Theatre of Blood slot, excluding the pet and Sinhaza shrouds.",
-      "icon_item_id": 22486,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "theatre_of_blood",
-        "excluded_item_ids": [
-          22473,
-          22494,
-          22496,
-          22498,
-          22500,
-          22502
-        ]
-      }
-    },
-    {
-      "key": "green_log_toa",
-      "name": "Tombs of Amascut Green Log",
-      "category": "green_logs",
-      "points": 250,
-      "description": "Every Tombs of Amascut slot, excluding the pet and Icthlarin's shrouds.",
-      "icon_item_id": 27277,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "tombs_of_amascut",
-        "excluded_item_ids": [
-          27352,
-          27257,
-          27259,
-          27261,
-          27263,
-          27265
-        ]
       }
     },
     {
@@ -547,6 +433,39 @@
       }
     },
     {
+      "key": "horn_of_bran",
+      "name": "Horn of Bran",
+      "category": "prestigious_items",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 34679,
+        "temple_category": "the_fractured_archive"
+      }
+    },
+    {
+      "key": "osmumtens_fang",
+      "name": "Osmumten's Fang",
+      "category": "prestigious_items",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 26219,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "lightbearer",
+      "name": "Lightbearer",
+      "category": "prestigious_items",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25975,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
       "key": "bandos_godsword",
       "name": "Bandos Godsword",
       "category": "prestigious_items",
@@ -559,6 +478,41 @@
       }
     },
     {
+      "key": "zaryte_vambraces",
+      "name": "Zaryte Vambraces",
+      "category": "prestigious_items",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 26235,
+        "temple_category": "nex"
+      }
+    },
+    {
+      "key": "dragon_claws",
+      "name": "Dragon Claws",
+      "category": "prestigious_items",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 13652,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "avernic_defender",
+      "name": "Avernic Defender",
+      "category": "prestigious_items",
+      "points": 75,
+      "description": "Verified through the Avernic defender hilt collection log slot.",
+      "icon_url": "https://oldschool.runescape.wiki/images/Avernic_defender.png",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22477,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
       "key": "dragon_warhammer",
       "name": "Dragon Warhammer",
       "category": "prestigious_items",
@@ -567,6 +521,37 @@
         "type": "collection_item",
         "item_id": 13576,
         "temple_category": "miscellaneous"
+      }
+    },
+    {
+      "key": "cox_prayer_scrolls",
+      "name": "Augury + Rigour Prayer Scrolls",
+      "category": "prestigious_items",
+      "points": 100,
+      "description": "Both the Arcane (Augury) and Dexterous (Rigour) prayer scrolls.",
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 21079,
+            "temple_category": "chambers_of_xeric"
+          },
+          {
+            "item_id": 21034,
+            "temple_category": "chambers_of_xeric"
+          }
+        ]
+      }
+    },
+    {
+      "key": "enhanced_crystal_seed",
+      "name": "Enhanced Crystal Weapon Seed",
+      "category": "prestigious_items",
+      "points": 150,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25859,
+        "temple_category": "the_gauntlet"
       }
     },
     {
@@ -589,6 +574,81 @@
         "type": "collection_item",
         "item_id": 28919,
         "temple_category": "fortis_colosseum"
+      }
+    },
+    {
+      "key": "full_torva",
+      "name": "Full Torva Armor",
+      "category": "prestigious_items",
+      "points": 200,
+      "description": "Torva full helm, platebody and platelegs.",
+      "icon_item_id": 26384,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 26376,
+            "temple_category": "nex"
+          },
+          {
+            "item_id": 26378,
+            "temple_category": "nex"
+          },
+          {
+            "item_id": 26380,
+            "temple_category": "nex"
+          }
+        ]
+      }
+    },
+    {
+      "key": "full_ancestral",
+      "name": "Full Ancestral Robes",
+      "category": "prestigious_items",
+      "points": 200,
+      "description": "Ancestral hat, robe top and robe bottom.",
+      "icon_item_id": 21021,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 21018,
+            "temple_category": "chambers_of_xeric"
+          },
+          {
+            "item_id": 21021,
+            "temple_category": "chambers_of_xeric"
+          },
+          {
+            "item_id": 21024,
+            "temple_category": "chambers_of_xeric"
+          }
+        ]
+      }
+    },
+    {
+      "key": "full_masori",
+      "name": "Full Masori Armor",
+      "category": "prestigious_items",
+      "points": 200,
+      "description": "Masori mask, body and chaps.",
+      "icon_item_id": 27229,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 27226,
+            "temple_category": "tombs_of_amascut"
+          },
+          {
+            "item_id": 27229,
+            "temple_category": "tombs_of_amascut"
+          },
+          {
+            "item_id": 27232,
+            "temple_category": "tombs_of_amascut"
+          }
+        ]
       }
     },
     {
@@ -741,6 +801,21 @@
         "item_id": 29580,
         "temple_category": "tormented_demons",
         "min_count": 3
+      }
+    },
+    {
+      "key": "doom_drops",
+      "name": "All Doom of Mokhaiotl Drops",
+      "category": "miscellaneous",
+      "points": 125,
+      "description": "Every Doom of Mokhaiotl collection log slot, excluding the pet.",
+      "icon_item_id": 31115,
+      "verification": {
+        "type": "green_log",
+        "temple_category": "doom_of_mokhaiotl",
+        "excluded_item_ids": [
+          31130
+        ]
       }
     },
     {
