@@ -50,8 +50,9 @@ export interface Question {
   maxLength: number;
 }
 
-// A Discord modal holds at most 5 inputs. Paragraph answers are capped at 1000
-// chars so each fits in one embed field (1024).
+// A Discord modal holds at most 5 inputs; a text input allows up to 4000
+// chars. Answers with maxLength <= 1024 are posted as embed fields, longer ones
+// as their own embed (see answerEmbeds), split across messages if needed.
 export const QUESTIONS: Question[] = [
   {
     id: "rsn",
@@ -67,7 +68,7 @@ export const QUESTIONS: Question[] = [
       "Why do you want to join Prestige and what are you looking for out of this clan?",
     style: "paragraph",
     required: true,
-    maxLength: 1000,
+    maxLength: 4000,
   },
   {
     id: "clans",
@@ -75,7 +76,7 @@ export const QUESTIONS: Question[] = [
     description: "What other clans have you been in, and why did you leave?",
     style: "paragraph",
     required: true,
-    maxLength: 1000,
+    maxLength: 4000,
   },
   {
     id: "know",
@@ -83,7 +84,7 @@ export const QUESTIONS: Question[] = [
     description: "Do you know anyone from Prestige? If yes, who?",
     style: "short",
     required: true,
-    maxLength: 300,
+    maxLength: 1000,
   },
   {
     id: "found",
@@ -91,7 +92,7 @@ export const QUESTIONS: Question[] = [
     description: "How did you find out about the clan?",
     style: "short",
     required: true,
-    maxLength: 300,
+    maxLength: 1000,
   },
 ];
 

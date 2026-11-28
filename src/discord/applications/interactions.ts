@@ -262,18 +262,11 @@ function submitApplication(i: Interaction): Handled {
         const token = await signLink({ c: channel.id, u: user.id, r: rsn });
         const url = `${SITE_URL}/rank-calculator?app=${encodeURIComponent(token)}`;
 
-        await discordFetch(`/channels/${channel.id}/messages`, {
-          body: {
-            content: `${pingRoles.map((r) => `<@&${r}>`).join(" ")} New application from <@${user.id}>`.trim(),
-            allowed_mentions: { roles: pingRoles, users: [user.id] },
-            embeds: [
-              {
-                title: "Prestige Application",
-                color: GOLD,
-                author: { name: user.global_name || user.username },
-                fields: answerFields(answers),
-              },
-              {
+        // Long answers can exceed one message's 6000-char embed budget, so
+        // this may be several messages: ping on the first, buttons on the last.
+        const chunks = chunkEmbeds([
+          ...answerEmbeds(answers, user.global_name || user.username),
+          {
                 title: "Next step: rank calculator",
                 color: GOLD,
                 description:
@@ -281,24 +274,24 @@ function submitApplication(i: Interaction): Handled {
                   "pulled through, tick anything it can't verify (CA tier, pets, etc.), " +
                   "then press **Send to my application**. Your result is posted here " +
                   "for staff to review — be ready to show screenshots of anything you ticked.",
-              },
-            ],
-            components: [
-              {
-                type: 1,
-                components: [
-                  { type: 2, style: 5, label: "Open rank calculator", url },
-                  {
-                    type: 2,
-                    style: 4,
-                    label: "Close application",
-                    custom_id: `${ID.close}${user.id}`,
-                  },
-                ],
-              },
-            ],
           },
-        });
+        ]);
+        for (const [n, embeds] of chunks.entries()) {
+          const first = n === 0;
+          const last = n === chunks.length - 1;
+          await discordFetch(`/channels/${channel.id}/messages`, {
+            body: {
+              ...(first
+                ? {
+                    content: `${pingRoles.map((r) => `<@&${r}>`).join(" ")} New application from <@${user.id}>`.trim(),
+                    allowed_mentions: { roles: pingRoles, users: [user.id] },
+                  }
+                : { allowed_mentions: { parse: [] } }),
+              embeds,
+              ...(last ? { components: applicationButtons(url, user.id) } : {}),
+            },
+          });
+        }
 
         await editOriginal(i, {
           content: `Your application is open: <#${channel.id}> — head there for the next step.`,
@@ -306,13 +299,23 @@ function submitApplication(i: Interaction): Handled {
       } catch (err) {
         console.error("[applications] create failed", err);
         // Hand their answers back so a failure doesn't cost them the typing.
-        await editOriginal(i, {
-          content:
-            "Sorry, something went wrong opening your application. Please try " +
-            "again in a minute, or message a staff member. Your answers are below " +
-            "so you can copy them.",
-          embeds: [{ color: GOLD, fields: answerFields(answers) }],
-        }).catch((e) => console.error("[applications] report failed", e));
+        try {
+          const [firstChunk, ...rest] = chunkEmbeds(answerEmbeds(answers));
+          await editOriginal(i, {
+            content:
+              "Sorry, something went wrong opening your application. Please try " +
+              "again in a minute, or message a staff member. Your answers are below " +
+              "so you can copy them.",
+            embeds: firstChunk,
+          });
+          for (const embeds of rest) {
+            await discordFetch(`/webhooks/${i.application_id}/${i.token}`, {
+              body: { flags: EPHEMERAL, embeds, allowed_mentions: { parse: [] } },
+            });
+          }
+        } catch (e) {
+          console.error("[applications] report failed", e);
+        }
       }
     },
   };
@@ -573,11 +576,81 @@ export function modalValues(components: unknown[]): Record<string, string> {
   return out;
 }
 
-function answerFields(answers: Record<string, string>) {
-  return QUESTIONS.map((q) => ({
-    name: questionText(q).slice(0, 256),
-    value: (answers[q.id] ?? "").trim().slice(0, 1024) || "—",
-  }));
+interface Embed {
+  title?: string;
+  description?: string;
+  color?: number;
+  author?: { name: string };
+  fields?: { name: string; value: string }[];
+}
+
+/**
+ * The answers as embeds: short questions (max length fits an embed field,
+ * 1024) as fields of a header embed, and each long one as its own embed
+ * (description holds up to 4096).
+ */
+function answerEmbeds(answers: Record<string, string>, applicant?: string): Embed[] {
+  const answer = (id: string, max: number) => (answers[id] ?? "").trim().slice(0, max) || "—";
+  const short = QUESTIONS.filter((q) => q.maxLength <= 1024);
+  const long = QUESTIONS.filter((q) => q.maxLength > 1024);
+  return [
+    {
+      title: "Prestige Application",
+      color: GOLD,
+      ...(applicant ? { author: { name: applicant } } : {}),
+      fields: short.map((q) => ({
+        name: questionText(q).slice(0, 256),
+        value: answer(q.id, 1024),
+      })),
+    },
+    ...long.map((q) => ({
+      title: questionText(q).slice(0, 256),
+      color: GOLD,
+      description: answer(q.id, 4096),
+    })),
+  ];
+}
+
+const embedSize = (e: Embed) =>
+  (e.title?.length ?? 0) +
+  (e.description?.length ?? 0) +
+  (e.author?.name.length ?? 0) +
+  (e.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0);
+
+/** Groups embeds into messages within Discord's 6000-char / 10-embed per-message limits. */
+export function chunkEmbeds(embeds: Embed[], budget = 6000, maxPerMessage = 10): Embed[][] {
+  const out: Embed[][] = [];
+  let current: Embed[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedSize(e);
+    if (current.length && (size + n > budget || current.length === maxPerMessage)) {
+      out.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(e);
+    size += n;
+  }
+  if (current.length) out.push(current);
+  return out;
+}
+
+function applicationButtons(url: string, applicantId: string) {
+  return [
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 5, label: "Open rank calculator", url },
+        {
+          type: 2,
+          style: 4,
+          label: "Close application",
+          custom_id: `${ID.close}${applicantId}`,
+        },
+      ],
+    },
+  ];
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────────
