@@ -1,0 +1,33 @@
+import { type NextRequest, NextResponse } from "next/server";
+
+import { postOrEditPanel } from "@/discord/applications/interactions";
+
+// Posts (or edits) the public "Apply" panel in the apply channel.
+//
+//   POST /api/discord/applications?action=panel                  (post a new one)
+//   POST /api/discord/applications?action=panel&messageId=<id>   (edit in place)
+//   Authorization: Bearer <DISCORD_SYNC_SECRET>
+export async function POST(req: NextRequest) {
+  const secret = process.env.DISCORD_SYNC_SECRET;
+  if (!secret) {
+    return NextResponse.json(
+      { message: "Not configured (DISCORD_SYNC_SECRET unset)" },
+      { status: 503 },
+    );
+  }
+  if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  const q = req.nextUrl.searchParams;
+  if (q.get("action") !== "panel") {
+    return NextResponse.json({ message: "Unknown action" }, { status: 400 });
+  }
+  try {
+    const msg = await postOrEditPanel(q.get("messageId") ?? undefined);
+    return NextResponse.json({ messageId: msg.id, channelId: msg.channel_id });
+  } catch (err) {
+    console.error("[applications] panel failed", err);
+    return NextResponse.json({ message: String(err) }, { status: 500 });
+  }
+}

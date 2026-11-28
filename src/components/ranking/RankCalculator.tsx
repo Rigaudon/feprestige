@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { readLinkPayload } from "@/discord/applications/link";
 import { rankingConfig as config } from "@/ranking/config";
 import {
   score,
@@ -73,8 +74,15 @@ const selectGroups = (() => {
 })();
 
 export function RankCalculator() {
-  // A shared link (?rsn=Name) pre-fills and looks up on load.
-  const initialRsn = useSearchParams().get("rsn") ?? "";
+  // A shared link (?rsn=Name) pre-fills and looks up on load. A Discord
+  // application link (?app=<token>) also carries the RSN from the form.
+  const params = useSearchParams();
+  const appToken = params.get("app");
+  const application = useMemo(
+    () => (appToken ? readLinkPayload(appToken) : null),
+    [appToken],
+  );
+  const initialRsn = params.get("rsn") ?? application?.r ?? "";
   const [rsnInput, setRsnInput] = useState(initialRsn);
   const [player, setPlayer] = useState<PlayerData | null>(null);
   const [loading, setLoading] = useState(Boolean(initialRsn));
@@ -188,6 +196,23 @@ export function RankCalculator() {
 
   return (
     <div className="space-y-12">
+      {appToken ? (
+        <div
+          role="note"
+          className="rounded-xl border border-accent/50 bg-accent/10 px-5 py-4 text-sm text-fg-muted"
+        >
+          <span className="font-display font-semibold uppercase tracking-wide text-accent-strong">
+            Clan application
+          </span>{" "}
+          — check your stats pulled through, tick anything TempleOSRS can&apos;t
+          verify, then press{" "}
+          <a href="#submit-application" className="text-accent-strong underline-offset-2 hover:underline">
+            Send to my application
+          </a>{" "}
+          at the bottom. Be ready to show screenshots of anything you tick.
+        </div>
+      ) : null}
+
       <CompactRankBar
         result={result}
         abbr={abbr}
@@ -423,7 +448,106 @@ export function RankCalculator() {
           </section>
         );
       })}
+
+      {appToken ? (
+        <SubmitApplication
+          token={appToken}
+          invalid={!application}
+          player={player}
+          claimed={claimed}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Sends the result to the applicant's Discord application channel. The server
+ * re-fetches Temple and re-scores (it doesn't trust this page's numbers); we
+ * only send the RSN and the keys of what was ticked.
+ */
+function SubmitApplication({
+  token,
+  invalid,
+  player,
+  claimed,
+}: {
+  token: string;
+  invalid: boolean;
+  player: PlayerData | null;
+  claimed: ReadonlySet<string>;
+}) {
+  const [state, setState] = useState<
+    { kind: "idle" } | { kind: "sending" } | { kind: "sent"; rank: string } | { kind: "error"; message: string }
+  >({ kind: "idle" });
+
+  async function send() {
+    if (!player) return;
+    setState({ kind: "sending" });
+    try {
+      const res = await fetch("/api/rank/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, rsn: player.rsn, claimed: [...claimed] }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        rank?: string;
+      };
+      if (!res.ok) throw new Error(body.message || `Failed (HTTP ${res.status}).`);
+      setState({ kind: "sent", rank: body.rank ?? "" });
+    } catch (err) {
+      setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  // Expiry/signature are checked by the server, which explains on send.
+  const blocked = invalid
+    ? "This application link looks broken. Use the link from your application channel in Discord."
+    : null;
+
+  return (
+    <section
+      id="submit-application"
+      className="scroll-mt-24 rounded-2xl border border-accent/50 bg-accent/10 p-6"
+    >
+      <h3 className="font-display text-lg font-bold uppercase tracking-tight text-fg">
+        Send to my application
+      </h3>
+      <p className="mt-1 text-sm text-fg-muted">
+        Posts your rank, points and ticked items to your application channel for
+        staff to review. You can send again if you change anything.
+      </p>
+      {blocked ? (
+        <p className="mt-3 text-sm text-accent-hot">{blocked}</p>
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void send()}
+            disabled={!player || state.kind === "sending"}
+            className="rounded-lg border border-accent/60 bg-accent/20 px-5 py-3 text-sm font-semibold text-accent-strong transition hover:bg-accent/30 disabled:opacity-50"
+          >
+            {state.kind === "sending"
+              ? "Sending…"
+              : state.kind === "sent"
+                ? "Send again"
+                : "Send to my application"}
+          </button>
+          <span className="text-sm">
+            {!player ? (
+              <span className="text-fg-subtle">Look up your RSN first.</span>
+            ) : state.kind === "sent" ? (
+              <span className="text-accent-strong">
+                Sent{state.rank ? ` (${state.rank})` : ""} — check your application channel in Discord.
+              </span>
+            ) : state.kind === "error" ? (
+              <span className="text-accent-hot">{state.message}</span>
+            ) : null}
+          </span>
+        </div>
+      )}
+    </section>
   );
 }
 

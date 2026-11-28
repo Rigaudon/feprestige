@@ -78,6 +78,10 @@ src/wom/              Wise Old Man integration (roster/hiscores/gains)
 src/wiki/             OSRS wiki integration (combat achievements): env ca client sync types
 src/ranking/          Rank calculator: config.json (+ schema) config engine temple types
 src/app/api/rank/lookup/route.ts      public TempleOSRS lookup for the rank calculator
+src/app/api/rank/submit/route.ts      signed-link post of a calculator result to an application channel
+src/app/api/discord/interactions/route.ts  Discord Interactions Endpoint (apply button/modal/close)
+src/app/api/discord/applications/route.ts  secret-gated: post/edit the Apply panel
+src/discord/applications/             Clan applications: config (ids, questions) interactions token link verify
 sanity.config.ts sanity.cli.ts        Studio/CLI config (root)
 next.config.ts open-next.config.ts wrangler.jsonc
 ```
@@ -240,6 +244,44 @@ verify. A what-if for the new ranking system that **feprestigebot** scores
   locked-checked; everything else (manual, or not detected/stale) can be ticked. Manual-only
   exclusive groups (CA tiers) render as a dropdown. Nothing in the engine or UI names a specific
   source, achievement or rank.
+
+## Clan applications — `src/discord/applications/`
+
+Replaces Tickets v2's "CLICK TO APPLY" (its "REQUEST RANK" button stays on Tickets v2). Runs on
+the same Worker and bot application as drops/events, with **no Gateway**: Discord POSTs button
+clicks/modal submits to `/api/discord/interactions` (the app's Interactions Endpoint URL),
+signed with Ed25519 (`verify.ts`; public key baked in `config.ts`). We must answer within 3s,
+so slow work answers "deferred" and finishes in `after()`, then edits the original response.
+Setting an Interactions Endpoint URL routes *all* of the app's interactions here, so a
+Gateway bot on the same application would stop receiving them.
+
+- **Flow:** Apply panel button → Discord modal (`QUESTIONS`, max 5; Label components so the
+  full question fits as the description — classic labels cap at 45 chars) → bot creates
+  `application-<username>` under the **applications category**, posts the answers, pings, and
+  adds an "Open rank calculator" link button → applicant sends their result from the site →
+  staff press **Close application** (confirm) → channel moves to the newest
+  `application archive N` with room (Discord caps a category at 50; a full one spawns N+1 with
+  the same permissions) and syncs to its permissions, so the applicant loses access.
+- **People are configured in Discord, not code:** new channels copy the applications
+  category's permission overwrites (+ the applicant), the ping goes to every role the category
+  grants View Channel, and "staff" (who may close) = Administrator or a role the channel grants
+  View Channel. Change who handles applications by editing the category — no deploy.
+- **No storage:** the channel is the record. The channel topic (`Application from <@id>`)
+  marks the applicant (one open application per user; older Tickets v2 channels are detected
+  by their member overwrite instead). Custom ids carry the applicant id.
+- **Calculator link:** `?app=<token>` where token = base64url JSON `{c: channel, u: user,
+  r: form RSN, e: expiry}` + HMAC (`token.ts`), key derived from `DISCORD_SYNC_SECRET` (no extra
+  secret). 30-day TTL. The page reads the payload to pre-fill the RSN (`link.ts`, no secret).
+  `/api/rank/submit` verifies it, refuses closed applications (channel left the category),
+  **re-fetches Temple and re-scores server-side** (never trusts the browser's score), and posts
+  an embed splitting *Verified by TempleOSRS* from *Self-claimed — needs proof*, flagging an
+  RSN that differs from the form.
+- **Setup (one-off, after deploy):** set the Interactions Endpoint URL to
+  `https://feprestige.com/api/discord/interactions` (developer portal → General Information;
+  Discord sends a signed PING to verify it). Post the panel with
+  `POST /api/discord/applications?action=panel` (bearer `DISCORD_SYNC_SECRET`); re-run with
+  `&messageId=<id>` to edit its text in place. The bot needs Manage Channels + Manage Roles
+  (it currently has Administrator).
 
 ## Conventions & gotchas (already solved — don't relearn the hard way)
 

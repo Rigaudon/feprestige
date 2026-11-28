@@ -1,0 +1,500 @@
+// Interaction handlers for clan applications. Discord POSTs each button click /
+// modal submit to /api/discord/interactions; we must answer within 3 seconds,
+// so anything slower (creating channels, moving them) answers with a
+// "deferred" response and finishes in `background`, which the route runs via
+// `after()` and then reports back by editing the original response.
+//
+// Flow:
+//   [Apply] (panel)          -> modal with QUESTIONS (or "you already have one")
+//   modal submit             -> deferred; create application-<user> under the
+//                               applications category (copying its permissions
+//                               + the applicant), ping the roles it grants
+//                               View Channel, post answers + calculator link
+//   [Close application]      -> staff-only ephemeral confirm
+//   [Yes, close]             -> move to the newest application archive (synced
+//                               to its permissions, so the applicant loses access)
+//
+// No state is stored anywhere: the channel is the record, custom_ids carry the
+// applicant id, and the calculator link is a signed token.
+
+import { discordFetch } from "../client";
+import {
+  APPLICATIONS_CATEGORY_ID,
+  APPLY_CHANNEL_ID,
+  ARCHIVE_CATEGORY_LIMIT,
+  ARCHIVE_CATEGORY_PATTERN,
+  GUILD_ID,
+  QUESTIONS,
+  SITE_URL,
+  questionText,
+} from "./config";
+import { signLink } from "./token";
+
+// ── Discord shapes (minimal, local — same convention as src/discord/types.ts) ─
+
+export interface Interaction {
+  type: number;
+  id: string;
+  token: string;
+  application_id: string;
+  guild_id?: string;
+  channel_id?: string;
+  member?: {
+    user: DiscordUser;
+    roles: string[];
+    /** The member's computed permissions in this channel (decimal string). */
+    permissions: string;
+  };
+  user?: DiscordUser;
+  data?: { custom_id?: string; components?: unknown[] };
+}
+
+interface DiscordUser {
+  id: string;
+  username: string;
+  global_name?: string | null;
+}
+
+interface Overwrite {
+  id: string;
+  type: 0 | 1; // 0 = role, 1 = member
+  allow: string;
+  deny: string;
+}
+
+interface Channel {
+  id: string;
+  type: number;
+  name: string;
+  parent_id?: string | null;
+  topic?: string | null;
+  permission_overwrites?: Overwrite[];
+}
+
+export const InteractionType = { PING: 1, COMPONENT: 3, MODAL_SUBMIT: 5 } as const;
+
+const Response = {
+  PONG: 1,
+  MESSAGE: 4,
+  DEFERRED_MESSAGE: 5,
+  UPDATE_MESSAGE: 7,
+  MODAL: 9,
+} as const;
+
+const EPHEMERAL = 1 << 6;
+const CATEGORY = 4;
+
+const Perm = {
+  ADMINISTRATOR: BigInt(1 << 3),
+  ADD_REACTIONS: BigInt(1 << 6),
+  VIEW_CHANNEL: BigInt(1 << 10),
+  SEND_MESSAGES: BigInt(1 << 11),
+  EMBED_LINKS: BigInt(1 << 14),
+  ATTACH_FILES: BigInt(1 << 15),
+  READ_MESSAGE_HISTORY: BigInt(1 << 16),
+};
+
+const APPLICANT_ALLOW =
+  Perm.VIEW_CHANNEL |
+  Perm.SEND_MESSAGES |
+  Perm.READ_MESSAGE_HISTORY |
+  Perm.ATTACH_FILES |
+  Perm.EMBED_LINKS |
+  Perm.ADD_REACTIONS;
+
+const GOLD = 0xc9a34e;
+
+const ID = {
+  start: "apply:start",
+  submit: "apply:submit",
+  close: "apply:close:", // + applicant id
+  closeConfirm: "apply:close-confirm:", // + applicant id
+} as const;
+
+export interface Handled {
+  /** Sent to Discord as the HTTP response (within 3s). */
+  response: object;
+  /** Slow follow-up work, run after the response is sent. */
+  background?: () => Promise<void>;
+}
+
+const ephemeral = (content: string, extra: object = {}): Handled => ({
+  response: {
+    type: Response.MESSAGE,
+    data: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] }, ...extra },
+  },
+});
+
+// ── Entry point ──────────────────────────────────────────────────────────────
+
+export async function handleInteraction(i: Interaction): Promise<Handled> {
+  if (i.type === InteractionType.PING) return { response: { type: Response.PONG } };
+  if (i.guild_id !== GUILD_ID || !i.member) {
+    return ephemeral("Applications only work inside the Fe Prestige server.");
+  }
+
+  const id = i.data?.custom_id ?? "";
+  if (i.type === InteractionType.COMPONENT) {
+    if (id === ID.start) return startApplication(i);
+    if (id.startsWith(ID.close)) return askToClose(i, id.slice(ID.close.length));
+    if (id.startsWith(ID.closeConfirm)) {
+      return confirmClose(i, id.slice(ID.closeConfirm.length));
+    }
+  }
+  if (i.type === InteractionType.MODAL_SUBMIT && id === ID.submit) {
+    return submitApplication(i);
+  }
+  return ephemeral("That button isn't recognised any more.");
+}
+
+// ── Apply ────────────────────────────────────────────────────────────────────
+
+async function startApplication(i: Interaction): Promise<Handled> {
+  // Best-effort early check so people don't fill the form for nothing; the
+  // submit path checks again (authoritatively) before creating anything.
+  try {
+    const existing = openApplicationFor(await guildChannels(), i.member!.user.id);
+    if (existing) {
+      return ephemeral(`You already have an open application: <#${existing.id}>`);
+    }
+  } catch (err) {
+    console.error("[applications] pre-check failed", err);
+  }
+
+  return {
+    response: {
+      type: Response.MODAL,
+      data: {
+        custom_id: ID.submit,
+        title: "Apply to Prestige",
+        // Label components (type 18) hold the short heading + full question;
+        // the classic text-input `label` is capped at 45 chars.
+        components: QUESTIONS.map((q) => ({
+          type: 18,
+          label: q.label,
+          ...(q.description ? { description: q.description } : {}),
+          component: {
+            type: 4,
+            custom_id: q.id,
+            style: q.style === "short" ? 1 : 2,
+            required: q.required,
+            max_length: q.maxLength,
+          },
+        })),
+      },
+    },
+  };
+}
+
+function submitApplication(i: Interaction): Handled {
+  const user = i.member!.user;
+  const answers = modalValues(i.data?.components ?? []);
+
+  return {
+    response: { type: Response.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } },
+    background: async () => {
+      try {
+        const channels = await guildChannels();
+        const existing = openApplicationFor(channels, user.id);
+        if (existing) {
+          await editOriginal(i, {
+            content: `You already have an open application: <#${existing.id}>`,
+          });
+          return;
+        }
+        const category = channels.find((c) => c.id === APPLICATIONS_CATEGORY_ID);
+        if (!category) throw new Error("applications category not found");
+
+        const categoryOverwrites = category.permission_overwrites ?? [];
+        const pingRoles = categoryOverwrites
+          .filter(
+            (o) =>
+              o.type === 0 &&
+              o.id !== GUILD_ID &&
+              (BigInt(o.allow) & Perm.VIEW_CHANNEL) !== BigInt(0),
+          )
+          .map((o) => o.id);
+
+        const rsn = (answers.rsn ?? "").trim();
+        const channel = await discordFetch<Channel>(`/guilds/${GUILD_ID}/channels`, {
+          body: {
+            name: `application-${user.username}`,
+            type: 0,
+            parent_id: APPLICATIONS_CATEGORY_ID,
+            topic: `${TOPIC_PREFIX}${user.id}>${rsn ? ` (RSN: ${rsn})` : ""}`,
+            permission_overwrites: [
+              ...categoryOverwrites.filter((o) => o.id !== user.id),
+              {
+                id: user.id,
+                type: 1,
+                allow: APPLICANT_ALLOW.toString(),
+                deny: "0",
+              },
+            ],
+          },
+        });
+
+        const token = await signLink({ c: channel.id, u: user.id, r: rsn });
+        const url = `${SITE_URL}/rank-calculator?app=${encodeURIComponent(token)}`;
+
+        await discordFetch(`/channels/${channel.id}/messages`, {
+          body: {
+            content: `${pingRoles.map((r) => `<@&${r}>`).join(" ")} New application from <@${user.id}>`.trim(),
+            allowed_mentions: { roles: pingRoles, users: [user.id] },
+            embeds: [
+              {
+                title: "Prestige Application",
+                color: GOLD,
+                author: { name: user.global_name || user.username },
+                fields: answerFields(answers),
+              },
+              {
+                title: "Next step: rank calculator",
+                color: GOLD,
+                description:
+                  `<@${user.id}>, open the rank calculator below. Check your stats ` +
+                  "pulled through, tick anything it can't verify (CA tier, pets, etc.), " +
+                  "then press **Send to my application**. Your result is posted here " +
+                  "for staff to review — be ready to show screenshots of anything you ticked.",
+              },
+            ],
+            components: [
+              {
+                type: 1,
+                components: [
+                  { type: 2, style: 5, label: "Open rank calculator", url },
+                  {
+                    type: 2,
+                    style: 4,
+                    label: "Close application",
+                    custom_id: `${ID.close}${user.id}`,
+                  },
+                ],
+              },
+            ],
+          },
+        });
+
+        await editOriginal(i, {
+          content: `Your application is open: <#${channel.id}> — head there for the next step.`,
+        });
+      } catch (err) {
+        console.error("[applications] create failed", err);
+        // Hand their answers back so a failure doesn't cost them the typing.
+        await editOriginal(i, {
+          content:
+            "Sorry, something went wrong opening your application. Please try " +
+            "again in a minute, or message a staff member. Your answers are below " +
+            "so you can copy them.",
+          embeds: [{ color: GOLD, fields: answerFields(answers) }],
+        }).catch((e) => console.error("[applications] report failed", e));
+      }
+    },
+  };
+}
+
+// ── Close ────────────────────────────────────────────────────────────────────
+
+async function askToClose(i: Interaction, applicantId: string): Promise<Handled> {
+  if (!(await isStaffHere(i, applicantId))) {
+    return ephemeral("Only staff can close an application.");
+  }
+  return ephemeral("Close this application? It'll be moved to the archive and the applicant will lose access.", {
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 4,
+            label: "Yes, close it",
+            custom_id: `${ID.closeConfirm}${applicantId}`,
+          },
+        ],
+      },
+    ],
+  });
+}
+
+async function confirmClose(i: Interaction, applicantId: string): Promise<Handled> {
+  if (!(await isStaffHere(i, applicantId))) {
+    return ephemeral("Only staff can close an application.");
+  }
+  const channelId = i.channel_id!;
+  const closer = i.member!.user.id;
+  return {
+    // Replace the ephemeral confirm in place.
+    response: {
+      type: Response.UPDATE_MESSAGE,
+      data: { content: "Closing…", components: [] },
+    },
+    background: async () => {
+      try {
+        const archive = await archiveCategory(await guildChannels());
+        await discordFetch(`/channels/${channelId}`, {
+          method: "PATCH",
+          body: { parent_id: archive.id, lock_permissions: true },
+        });
+        await discordFetch(`/channels/${channelId}/messages`, {
+          body: {
+            content: `Application closed by <@${closer}> and moved to **${archive.name}**.`,
+            allowed_mentions: { parse: [] },
+          },
+        });
+        await editOriginal(i, { content: `Closed — moved to **${archive.name}**.` });
+      } catch (err) {
+        console.error("[applications] close failed", err);
+        await editOriginal(i, {
+          content: "Couldn't close this application. Try again, or move the channel by hand.",
+        }).catch((e) => console.error("[applications] report failed", e));
+      }
+    },
+  };
+}
+
+/**
+ * Staff = Administrator, or holds a role this channel's overwrites grant View
+ * Channel to (i.e. whoever the category let see applications). The applicant
+ * never counts, even if they happen to hold such a role.
+ */
+async function isStaffHere(i: Interaction, applicantId: string): Promise<boolean> {
+  const member = i.member!;
+  if (member.user.id === applicantId) return false;
+  if ((BigInt(member.permissions) & Perm.ADMINISTRATOR) !== BigInt(0)) return true;
+  const channel = await discordFetch<Channel>(`/channels/${i.channel_id}`);
+  const roles = new Set(member.roles);
+  return (channel.permission_overwrites ?? []).some(
+    (o) =>
+      o.type === 0 &&
+      o.id !== GUILD_ID &&
+      roles.has(o.id) &&
+      (BigInt(o.allow) & Perm.VIEW_CHANNEL) !== BigInt(0),
+  );
+}
+
+/**
+ * The newest archive category with room, or a new "application archive N+1"
+ * (copying the newest archive's permissions) when it's full or none exist.
+ */
+async function archiveCategory(channels: Channel[]): Promise<Channel> {
+  const archives = channels
+    .filter((c) => c.type === CATEGORY && ARCHIVE_CATEGORY_PATTERN.test(c.name))
+    .map((c) => ({ c, n: Number(c.name.match(ARCHIVE_CATEGORY_PATTERN)![1]) }))
+    .sort((a, b) => b.n - a.n);
+  const newest = archives[0];
+  if (
+    newest &&
+    channels.filter((c) => c.parent_id === newest.c.id).length < ARCHIVE_CATEGORY_LIMIT
+  ) {
+    return newest.c;
+  }
+  return discordFetch<Channel>(`/guilds/${GUILD_ID}/channels`, {
+    body: {
+      name: `application archive ${(newest?.n ?? 0) + 1}`,
+      type: CATEGORY,
+      permission_overwrites: newest?.c.permission_overwrites ?? [
+        // No archive to copy: hide from everyone (admins still see it).
+        { id: GUILD_ID, type: 0, allow: "0", deny: Perm.VIEW_CHANNEL.toString() },
+      ],
+    },
+  });
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const guildChannels = () => discordFetch<Channel[]>(`/guilds/${GUILD_ID}/channels`);
+
+const TOPIC_PREFIX = "Application from <@";
+
+/**
+ * The user's open application, if any: a channel in the category whose topic
+ * names them as applicant (ours), or — for older Tickets v2 channels with no
+ * such topic — one with a member overwrite for them. Staff adding someone else
+ * to one of our channels doesn't make it theirs.
+ */
+function openApplicationFor(channels: Channel[], userId: string): Channel | undefined {
+  return channels.find((c) => {
+    if (c.parent_id !== APPLICATIONS_CATEGORY_ID) return false;
+    if (c.topic?.startsWith(TOPIC_PREFIX)) {
+      return c.topic.startsWith(`${TOPIC_PREFIX}${userId}>`);
+    }
+    return c.permission_overwrites?.some((o) => o.type === 1 && o.id === userId);
+  });
+}
+
+function editOriginal(i: Interaction, body: object) {
+  return discordFetch(`/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+    method: "PATCH",
+    body: { allowed_mentions: { parse: [] }, ...body },
+  });
+}
+
+/**
+ * custom_id -> value from a modal submit. Walks the tree, so it reads both
+ * Label-wrapped inputs ({type:18, component}) and classic action rows
+ * ({type:1, components:[...]}).
+ */
+export function modalValues(components: unknown[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as { custom_id?: unknown; value?: unknown; component?: unknown; components?: unknown };
+    if (typeof n.custom_id === "string" && typeof n.value === "string") {
+      out[n.custom_id] = n.value;
+    }
+    if (n.component) walk(n.component);
+    if (Array.isArray(n.components)) n.components.forEach(walk);
+  };
+  components.forEach(walk);
+  return out;
+}
+
+function answerFields(answers: Record<string, string>) {
+  return QUESTIONS.map((q) => ({
+    name: questionText(q).slice(0, 256),
+    value: (answers[q.id] ?? "").trim().slice(0, 1024) || "—",
+  }));
+}
+
+// ── Panel ────────────────────────────────────────────────────────────────────
+
+/** The public "Apply" panel message (posted/edited via the applications route). */
+export function panelMessage() {
+  return {
+    embeds: [
+      {
+        title: "PRESTIGE APPLICATIONS",
+        color: GOLD,
+        description:
+          "Interested in joining? Press **Apply to Prestige** and answer a few quick " +
+          "questions. We'll open a private channel for you and the applications team, " +
+          "where you'll use our rank calculator to show where you'd start.\n\n" +
+          "Requirements can be found here: <#1257031301429592107>",
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 4,
+            label: "Apply to Prestige",
+            emoji: { name: "📩" },
+            custom_id: ID.start,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export async function postOrEditPanel(messageId?: string) {
+  const path = messageId
+    ? `/channels/${APPLY_CHANNEL_ID}/messages/${messageId}`
+    : `/channels/${APPLY_CHANNEL_ID}/messages`;
+  return discordFetch<{ id: string; channel_id: string }>(path, {
+    method: messageId ? "PATCH" : "POST",
+    body: panelMessage(),
+  });
+}

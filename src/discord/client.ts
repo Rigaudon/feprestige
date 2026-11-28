@@ -22,7 +22,7 @@ const USER_AGENT = "FE Prestige clan site (github.com/feprestige)";
  */
 export async function discordFetch<T>(
   path: string,
-  init: { method?: "GET" | "POST"; body?: unknown } = {},
+  init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown } = {},
 ): Promise<T> {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) throw new Error("DISCORD_BOT_TOKEN is not set");
@@ -51,6 +51,8 @@ export async function discordFetch<T>(
         `Discord API ${res.status} for ${path}: ${await res.text()}`,
       );
     }
+    // 204 No Content (e.g. some PATCH/DELETE endpoints) has no body to parse.
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   }
   throw new Error(`Discord API repeatedly rate-limited for ${path}`);
