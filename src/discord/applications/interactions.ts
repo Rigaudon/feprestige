@@ -13,6 +13,10 @@
 //   [Close application]      -> staff-only ephemeral confirm
 //   [Yes, close]             -> move to the newest application archive (synced
 //                               to its permissions, so the applicant loses access)
+//   /application add|remove|close  (staff, inside an application channel)
+//
+// "Staff" = Administrator, or a role the channel grants View Channel (i.e.
+// whoever the applications category lets see applications — @applications).
 //
 // No state is stored anywhere: the channel is the record, custom_ids carry the
 // applicant id, and the calculator link is a signed token.
@@ -46,7 +50,20 @@ export interface Interaction {
     permissions: string;
   };
   user?: DiscordUser;
-  data?: { custom_id?: string; components?: unknown[] };
+  data?: {
+    custom_id?: string;
+    components?: unknown[];
+    /** Slash commands. */
+    name?: string;
+    options?: CommandOption[];
+  };
+}
+
+interface CommandOption {
+  name: string;
+  type: number;
+  value?: string | number | boolean;
+  options?: CommandOption[];
 }
 
 interface DiscordUser {
@@ -71,7 +88,12 @@ interface Channel {
   permission_overwrites?: Overwrite[];
 }
 
-export const InteractionType = { PING: 1, COMPONENT: 3, MODAL_SUBMIT: 5 } as const;
+export const InteractionType = {
+  PING: 1,
+  COMMAND: 2,
+  COMPONENT: 3,
+  MODAL_SUBMIT: 5,
+} as const;
 
 const Response = {
   PONG: 1,
@@ -133,13 +155,16 @@ export async function handleInteraction(i: Interaction): Promise<Handled> {
     return ephemeral("Applications only work inside the Fe Prestige server.");
   }
 
+  if (i.type === InteractionType.COMMAND && i.data?.name === COMMAND_NAME) {
+    return handleCommand(i);
+  }
+
   const id = i.data?.custom_id ?? "";
   if (i.type === InteractionType.COMPONENT) {
     if (id === ID.start) return startApplication(i);
-    if (id.startsWith(ID.close)) return askToClose(i, id.slice(ID.close.length));
-    if (id.startsWith(ID.closeConfirm)) {
-      return confirmClose(i, id.slice(ID.closeConfirm.length));
-    }
+    // The ids carry the applicant id (unused now; kept so posted buttons match).
+    if (id.startsWith(ID.closeConfirm)) return confirmClose(i);
+    if (id.startsWith(ID.close)) return askToClose(i);
   }
   if (i.type === InteractionType.MODAL_SUBMIT && id === ID.submit) {
     return submitApplication(i);
@@ -295,73 +320,165 @@ function submitApplication(i: Interaction): Handled {
 
 // ── Close ────────────────────────────────────────────────────────────────────
 
-async function askToClose(i: Interaction, applicantId: string): Promise<Handled> {
-  if (!(await isStaffHere(i, applicantId))) {
-    return ephemeral("Only staff can close an application.");
-  }
+const NOT_STAFF = "Only the applications team can do that.";
+
+async function askToClose(i: Interaction): Promise<Handled> {
+  if (!isStaff(i, await channelOf(i))) return ephemeral(NOT_STAFF);
   return ephemeral("Close this application? It'll be moved to the archive and the applicant will lose access.", {
     components: [
       {
         type: 1,
         components: [
-          {
-            type: 2,
-            style: 4,
-            label: "Yes, close it",
-            custom_id: `${ID.closeConfirm}${applicantId}`,
-          },
+          { type: 2, style: 4, label: "Yes, close it", custom_id: ID.closeConfirm },
         ],
       },
     ],
   });
 }
 
-async function confirmClose(i: Interaction, applicantId: string): Promise<Handled> {
-  if (!(await isStaffHere(i, applicantId))) {
-    return ephemeral("Only staff can close an application.");
-  }
-  const channelId = i.channel_id!;
-  const closer = i.member!.user.id;
+async function confirmClose(i: Interaction): Promise<Handled> {
+  if (!isStaff(i, await channelOf(i))) return ephemeral(NOT_STAFF);
   return {
     // Replace the ephemeral confirm in place.
     response: {
       type: Response.UPDATE_MESSAGE,
       data: { content: "Closing…", components: [] },
     },
-    background: async () => {
-      try {
-        const archive = await archiveCategory(await guildChannels());
-        await discordFetch(`/channels/${channelId}`, {
-          method: "PATCH",
-          body: { parent_id: archive.id, lock_permissions: true },
-        });
-        await discordFetch(`/channels/${channelId}/messages`, {
-          body: {
-            content: `Application closed by <@${closer}> and moved to **${archive.name}**.`,
-            allowed_mentions: { parse: [] },
-          },
-        });
-        await editOriginal(i, { content: `Closed — moved to **${archive.name}**.` });
-      } catch (err) {
-        console.error("[applications] close failed", err);
-        await editOriginal(i, {
-          content: "Couldn't close this application. Try again, or move the channel by hand.",
-        }).catch((e) => console.error("[applications] report failed", e));
-      }
-    },
+    background: () => closeInBackground(i, { publicResponse: false }),
   };
 }
 
 /**
- * Staff = Administrator, or holds a role this channel's overwrites grant View
- * Channel to (i.e. whoever the category let see applications). The applicant
- * never counts, even if they happen to hold such a role.
+ * Moves the channel to the archive and announces it. A slash command's
+ * deferred response is public, so it becomes the announcement; the button's
+ * is an ephemeral confirm, so we post to the channel and just update that.
  */
-async function isStaffHere(i: Interaction, applicantId: string): Promise<boolean> {
+async function closeInBackground(i: Interaction, { publicResponse }: { publicResponse: boolean }) {
+  const channelId = i.channel_id!;
+  try {
+    const archive = await archiveCategory(await guildChannels());
+    await discordFetch(`/channels/${channelId}`, {
+      method: "PATCH",
+      body: { parent_id: archive.id, lock_permissions: true },
+    });
+    const notice = `Application closed by <@${i.member!.user.id}> and moved to **${archive.name}**.`;
+    if (publicResponse) {
+      await editOriginal(i, { content: notice });
+    } else {
+      await discordFetch(`/channels/${channelId}/messages`, {
+        body: { content: notice, allowed_mentions: { parse: [] } },
+      });
+      await editOriginal(i, { content: `Closed — moved to **${archive.name}**.` });
+    }
+  } catch (err) {
+    console.error("[applications] close failed", err);
+    await editOriginal(i, {
+      content: "Couldn't close this application. Try again, or move the channel by hand.",
+    }).catch((e) => console.error("[applications] report failed", e));
+  }
+}
+
+// ── Slash commands ───────────────────────────────────────────────────────────
+
+export const COMMAND_NAME = "application";
+
+/** Registered (guild-scoped) via POST /api/discord/applications?action=commands. */
+export const COMMANDS = [
+  {
+    name: COMMAND_NAME,
+    description: "Manage this application channel",
+    type: 1,
+    options: [
+      {
+        type: 1,
+        name: "add",
+        description: "Give someone access to this application",
+        options: [{ type: 6, name: "user", description: "Who to add", required: true }],
+      },
+      {
+        type: 1,
+        name: "remove",
+        description: "Remove someone's access to this application",
+        options: [{ type: 6, name: "user", description: "Who to remove", required: true }],
+      },
+      {
+        type: 1,
+        name: "close",
+        description: "Close this application and move it to the archive",
+      },
+    ],
+  },
+];
+
+async function handleCommand(i: Interaction): Promise<Handled> {
+  const sub = i.data?.options?.[0];
+  const channel = await channelOf(i);
+  if (channel.parent_id !== APPLICATIONS_CATEGORY_ID) {
+    return ephemeral("Use this inside an open application channel.");
+  }
+  if (!isStaff(i, channel)) return ephemeral(NOT_STAFF);
+
+  if (sub?.name === "close") {
+    // Deliberate command, so no confirm step; the result is posted publicly.
+    return {
+      response: { type: Response.DEFERRED_MESSAGE },
+      background: () => closeInBackground(i, { publicResponse: true }),
+    };
+  }
+
+  const userId = String(sub?.options?.find((o) => o.name === "user")?.value ?? "");
+  if (!userId) return ephemeral("Pick a user.");
+  const staff = i.member!.user.id;
+
+  if (sub?.name === "add") {
+    await discordFetch(`/channels/${channel.id}/permissions/${userId}`, {
+      method: "PUT",
+      body: { type: 1, allow: APPLICANT_ALLOW.toString(), deny: "0" },
+    });
+    return {
+      response: {
+        type: Response.MESSAGE,
+        data: {
+          content: `<@${staff}> added <@${userId}> to this application.`,
+          allowed_mentions: { users: [userId] },
+        },
+      },
+    };
+  }
+
+  if (sub?.name === "remove") {
+    if (userId === applicantOf(channel)) {
+      return ephemeral("That's the applicant — use `/application close` instead.");
+    }
+    if (!channel.permission_overwrites?.some((o) => o.type === 1 && o.id === userId)) {
+      return ephemeral(`<@${userId}> hasn't been added to this application.`);
+    }
+    await discordFetch(`/channels/${channel.id}/permissions/${userId}`, {
+      method: "DELETE",
+    });
+    return {
+      response: {
+        type: Response.MESSAGE,
+        data: {
+          content: `<@${staff}> removed <@${userId}> from this application.`,
+          allowed_mentions: { parse: [] },
+        },
+      },
+    };
+  }
+
+  return ephemeral("Unknown command.");
+}
+
+/**
+ * Staff = Administrator, or holds a role this channel's overwrites grant View
+ * Channel to (whoever the category lets see applications — @applications).
+ * Applicants only ever get a member overwrite, so they never pass; staff can
+ * close their own (test) application.
+ */
+function isStaff(i: Interaction, channel: Channel): boolean {
   const member = i.member!;
-  if (member.user.id === applicantId) return false;
   if ((BigInt(member.permissions) & Perm.ADMINISTRATOR) !== BigInt(0)) return true;
-  const channel = await discordFetch<Channel>(`/channels/${i.channel_id}`);
   const roles = new Set(member.roles);
   return (channel.permission_overwrites ?? []).some(
     (o) =>
@@ -370,6 +487,13 @@ async function isStaffHere(i: Interaction, applicantId: string): Promise<boolean
       roles.has(o.id) &&
       (BigInt(o.allow) & Perm.VIEW_CHANNEL) !== BigInt(0),
   );
+}
+
+const channelOf = (i: Interaction) => discordFetch<Channel>(`/channels/${i.channel_id}`);
+
+/** Applicant id from our channel topic (null for older Tickets v2 channels). */
+function applicantOf(channel: Channel): string | null {
+  return channel.topic?.match(/^Application from <@([^>]+)>/)?.[1] ?? null;
 }
 
 /**
@@ -497,4 +621,13 @@ export async function postOrEditPanel(messageId?: string) {
     method: messageId ? "PATCH" : "POST",
     body: panelMessage(),
   });
+}
+
+/** Overwrites the bot's guild commands with COMMANDS (guild-scoped: instant). */
+export async function registerCommands() {
+  const app = await discordFetch<{ id: string }>("/applications/@me");
+  return discordFetch<{ name: string }[]>(
+    `/applications/${app.id}/guilds/${GUILD_ID}/commands`,
+    { method: "PUT", body: COMMANDS },
+  );
 }

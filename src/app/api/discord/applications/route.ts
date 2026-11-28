@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { postOrEditPanel } from "@/discord/applications/interactions";
+import { registerCommands, postOrEditPanel } from "@/discord/applications/interactions";
 
 // Posts (or edits) the public "Apply" panel in the apply channel.
 //
 //   POST /api/discord/applications?action=panel                  (post a new one)
 //   POST /api/discord/applications?action=panel&messageId=<id>   (edit in place)
+//   POST /api/discord/applications?action=commands               (register /application)
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
   const secret = process.env.DISCORD_SYNC_SECRET;
@@ -20,6 +21,15 @@ export async function POST(req: NextRequest) {
   }
 
   const q = req.nextUrl.searchParams;
+  if (q.get("action") === "commands") {
+    try {
+      const commands = await registerCommands();
+      return NextResponse.json({ registered: commands.map((c) => c.name) });
+    } catch (err) {
+      console.error("[applications] commands failed", err);
+      return NextResponse.json({ message: String(err) }, { status: 500 });
+    }
+  }
   if (q.get("action") !== "panel") {
     return NextResponse.json({ message: "Unknown action" }, { status: 400 });
   }

@@ -264,8 +264,15 @@ Gateway bot on the same application would stop receiving them.
   the same permissions) and syncs to its permissions, so the applicant loses access.
 - **People are configured in Discord, not code:** new channels copy the applications
   category's permission overwrites (+ the applicant), the ping goes to every role the category
-  grants View Channel, and "staff" (who may close) = Administrator or a role the channel grants
-  View Channel. Change who handles applications by editing the category — no deploy.
+  grants View Channel, and "staff" = Administrator or a role the channel grants View Channel
+  (today: `@applications`). Change who handles applications by editing the category — no deploy.
+  Applicants only get a member overwrite, so they never count as staff (staff testing with
+  their own application can still close it).
+- **Slash commands** (staff, in any channel under the applications category, incl. old Tickets
+  v2 ones): `/application add <user>`, `/application remove <user>` (not the applicant), and
+  `/application close` (no confirm; the button keeps one). Grouped under `/application` because
+  Tickets v2 already owns `/add`, `/remove`, `/close`. Guild-scoped; (re)register after changing
+  `COMMANDS` with `POST /api/discord/applications?action=commands`.
 - **No storage:** the channel is the record. The channel topic (`Application from <@id>`)
   marks the applicant (one open application per user; older Tickets v2 channels are detected
   by their member overwrite instead). Custom ids carry the applicant id.
