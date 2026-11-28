@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { readLinkPayload } from "@/discord/applications/link";
+import { decodeClaims, encodeClaims } from "@/ranking/claims";
 import { rankingConfig as config } from "@/ranking/config";
 import {
   score,
@@ -73,11 +74,6 @@ const selectGroups = (() => {
   );
 })();
 
-const CLAIMABLE_KEYS = new Set([
-  ...config.achievements.map((a) => a.key),
-  ...(config.requirements ?? []).map((r) => r.key),
-]);
-
 export function RankCalculator() {
   // A shared link (?rsn=Name) pre-fills and looks up on load. A Discord
   // application link (?app=<token>) also carries the RSN from the form.
@@ -92,23 +88,19 @@ export function RankCalculator() {
   const [player, setPlayer] = useState<PlayerData | null>(null);
   const [loading, setLoading] = useState(Boolean(initialRsn));
   const [error, setError] = useState<string | null>(null);
-  // ?claimed=key,key pre-ticks items, so a result can be shared as a link
-  // (the Discord post links here). Unknown keys are dropped.
-  const [claimed, setClaimed] = useState<Set<string>>(
-    () =>
-      new Set(
-        (params.get("claimed") ?? "")
-          .split(",")
-          .filter((k) => CLAIMABLE_KEYS.has(k)),
-      ),
-  );
-  // Keep ?claimed in the URL as boxes are ticked (no navigation).
+  // ?c=<codes> pre-ticks items (src/ranking/claims.ts), so a result can be
+  // shared as a link — the Discord post links here.
+  const [claimed, setClaimed] = useState<Set<string>>(() => decodeClaims(params));
+  // Keep ?c in the URL as boxes are ticked (no navigation).
   useEffect(() => {
     const url = new URL(window.location.href);
-    const value = [...claimed].sort().join(",");
-    if ((url.searchParams.get("claimed") ?? "") === value) return;
-    if (value) url.searchParams.set("claimed", value);
-    else url.searchParams.delete("claimed");
+    const value = encodeClaims(claimed);
+    if ((url.searchParams.get("c") ?? "") === value && !url.searchParams.has("claimed")) {
+      return;
+    }
+    url.searchParams.delete("claimed"); // older long form
+    if (value) url.searchParams.set("c", value);
+    else url.searchParams.delete("c");
     window.history.replaceState(null, "", url);
   }, [claimed]);
 

@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { discordFetch } from "@/discord/client";
 import { APPLICATIONS_CATEGORY_ID, SITE_URL } from "@/discord/applications/config";
 import { verifyLink } from "@/discord/applications/token";
+import { encodeClaims } from "@/ranking/claims";
 import { rankingConfig as config, templeCategories } from "@/ranking/config";
 import { score } from "@/ranking/engine";
 import { lookupPlayer, normalizeRsn, TempleError } from "@/ranking/temple";
@@ -15,7 +16,8 @@ import { lookupPlayer, normalizeRsn, TempleError } from "@/ranking/temple";
 // NOT trusted: we re-fetch Temple and re-score here, and the post separates
 // what Temple verified from what the applicant ticked themselves.
 
-const MAX_FIELD = 1024;
+/** Keep the self-claimed list to a few lines; the breakdown link has the rest. */
+const SELF_CLAIMED_MAX = 300;
 
 export async function POST(req: NextRequest) {
   let body: { token?: unknown; rsn?: unknown; claimed?: unknown };
@@ -84,18 +86,21 @@ export async function POST(req: NextRequest) {
   const verifiedCount = result.achievements.filter(
     (a) => a.counted && a.detected === true,
   ).length;
+  // Highest points first, so the items that matter most for the rank lead;
+  // requirements (no points) go last.
   const selfClaimed = [
-    ...result.requirements
-      .filter((r) => r.met && r.detected !== true)
-      .map((r) => ({ key: r.def.key, name: r.def.name })),
     ...result.achievements
       .filter((a) => a.counted && a.detected !== true)
+      .sort((a, b) => b.def.points - a.def.points)
       .map((a) => ({
         key: a.def.key,
         name: a.def.exclusive_group
           ? `${categoryName.get(a.def.category) ?? ""}: ${a.def.name}`
           : a.def.name,
       })),
+    ...result.requirements
+      .filter((r) => r.met && r.detected !== true)
+      .map((r) => ({ key: r.def.key, name: r.def.name })),
   ];
   const missingReqs = result.requirements.filter((r) => !r.met).map((r) => r.def.name);
 
@@ -105,7 +110,7 @@ export async function POST(req: NextRequest) {
   const breakdownUrl =
     `${SITE_URL}/rank-calculator?rsn=${encodeURIComponent(player.rsn)}` +
     (selfClaimed.length
-      ? `&claimed=${selfClaimed.map((c) => c.key).sort().join(",")}`
+      ? `&c=${encodeClaims(selfClaimed.map((c) => c.key))}`
       : "");
 
   const lines = [
@@ -153,7 +158,7 @@ export async function POST(req: NextRequest) {
         ? [
             {
               name: `Self-claimed — needs proof (${selfClaimed.length})`,
-              value: clip(selfClaimed.map((c) => c.name).join(" · "), MAX_FIELD),
+              value: joinClipped(selfClaimed.map((c) => c.name), SELF_CLAIMED_MAX),
             },
           ]
         : []),
@@ -172,7 +177,8 @@ export async function POST(req: NextRequest) {
         content: `<@${applicantId}> submitted their rank calculator result.`,
         allowed_mentions: { parse: [] },
         embeds: [embed],
-        // Link buttons cap urls at 512 chars; the title links there regardless.
+        // Link buttons cap urls at 512 chars (the compact ?c= encoding keeps us
+        // well under); the title links there regardless.
         ...(breakdownUrl.length <= 512
           ? {
               components: [
@@ -197,6 +203,21 @@ export async function POST(req: NextRequest) {
 
 function fail(message: string, status: number) {
   return NextResponse.json({ message }, { status });
+}
+
+/** "a · b · c … +N more", keeping whole names and staying within `max` chars. */
+function joinClipped(names: string[], max: number): string {
+  let out = "";
+  for (let i = 0; i < names.length; i++) {
+    const next = out ? `${out} · ${names[i]}` : names[i];
+    const rest = names.length - i - 1;
+    const suffix = rest > 0 ? ` … +${rest} more` : "";
+    if (next.length + suffix.length > max) {
+      return `${out || clip(names[i], max - 12)} … +${names.length - i - (out ? 0 : 1)} more`;
+    }
+    out = next;
+  }
+  return out;
 }
 
 /** Truncates to `max` chars with an ellipsis. */
