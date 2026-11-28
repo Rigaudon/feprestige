@@ -261,7 +261,11 @@ Gateway bot on the same application would stop receiving them.
   adds an "Open rank calculator" link button → applicant sends their result from the site →
   staff press **Close application** (confirm) → channel moves to the newest
   `application archive N` with room (Discord caps a category at 50; a full one spawns N+1 with
-  the same permissions) and syncs to its permissions, so the applicant loses access.
+  the same permissions) and gets the archive's permissions **copied explicitly** (only
+  Moderator/Staff see archives; the member and @applications lose access). Don't rely on
+  `lock_permissions`: Modify Channel ignores it (it only works on the channel-positions
+  endpoint), which left some closed channels visible. `?action=resync-archives[&dryRun=1]`
+  resets every archived channel to its category's permissions (also fixes hand-dragged ones).
 - **People are configured in Discord, not code:** new channels copy the applications
   category's permission overwrites (+ the applicant), the ping goes to every role the category
   grants View Channel, and "staff" = Administrator or a role the channel grants View Channel

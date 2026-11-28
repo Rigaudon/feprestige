@@ -1,6 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { registerCommands, postOrEditPanel } from "@/discord/applications/interactions";
+import {
+  postOrEditPanel,
+  registerCommands,
+  resyncArchives,
+} from "@/discord/applications/interactions";
 
 // Posts (or edits) the public "Apply" panel in the apply channel.
 //
@@ -8,6 +12,8 @@ import { registerCommands, postOrEditPanel } from "@/discord/applications/intera
 //   POST /api/discord/applications?action=panel&messageId=<id>   (edit in place)
 //   ...&panel=ranking   (the ranking-system channel's "Request rank" panel)
 //   POST /api/discord/applications?action=commands               (register /application)
+//   POST /api/discord/applications?action=resync-archives[&dryRun=1]
+//        (reset archived channels to their archive category's permissions)
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
   const secret = process.env.DISCORD_SYNC_SECRET;
@@ -28,6 +34,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ registered: commands.map((c) => c.name) });
     } catch (err) {
       console.error("[applications] commands failed", err);
+      return NextResponse.json({ message: String(err) }, { status: 500 });
+    }
+  }
+  if (q.get("action") === "resync-archives") {
+    try {
+      return NextResponse.json(await resyncArchives(q.get("dryRun") === "1"));
+    } catch (err) {
+      console.error("[applications] resync failed", err);
       return NextResponse.json({ message: String(err) }, { status: 500 });
     }
   }

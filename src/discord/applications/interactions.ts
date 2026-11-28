@@ -449,7 +449,10 @@ async function closeInBackground(i: Interaction, { publicResponse }: { publicRes
     const archive = await archiveCategory(await guildChannels());
     await discordFetch(`/channels/${channelId}`, {
       method: "PATCH",
-      body: { parent_id: archive.id, lock_permissions: true },
+      // Copy the archive's permissions explicitly: Modify Channel ignores
+      // `lock_permissions` (it only works on the channel-positions endpoint),
+      // which left some closed channels visible to the member/@applications.
+      body: { parent_id: archive.id, permission_overwrites: archive.permission_overwrites ?? [] },
     });
     const notice = `Closed by <@${i.member!.user.id}> and moved to **${archive.name}**.`;
     if (publicResponse) {
@@ -703,6 +706,36 @@ const channelOf = (i: Interaction) => discordFetch<Channel>(`/channels/${i.chann
 /** Member id from our channel topic (null for older Tickets v2 channels). */
 function applicantOf(channel: Channel): string | null {
   return channel.topic?.match(/^(?:Application|Rank request) from <@([^>]+)>/)?.[1] ?? null;
+}
+
+/**
+ * Re-syncs every channel in an archive category to that category's
+ * permissions (so only the archive's roles — Moderator/Staff — can see it).
+ * Fixes channels closed before the close fix, or dragged in by hand (Discord
+ * keeps a moved channel's permissions). `dryRun` only reports.
+ */
+export async function resyncArchives(dryRun: boolean) {
+  const channels = await guildChannels();
+  const key = (o: Overwrite[] = []) =>
+    JSON.stringify(
+      o.map((x) => [x.id, x.type, x.allow, x.deny]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
+  const fixed: { channel: string; category: string }[] = [];
+  for (const cat of channels.filter(
+    (c) => c.type === CATEGORY && ARCHIVE_CATEGORY_PATTERN.test(c.name),
+  )) {
+    for (const ch of channels.filter((c) => c.parent_id === cat.id)) {
+      if (key(ch.permission_overwrites) === key(cat.permission_overwrites)) continue;
+      fixed.push({ channel: ch.name, category: cat.name });
+      if (!dryRun) {
+        await discordFetch(`/channels/${ch.id}`, {
+          method: "PATCH",
+          body: { permission_overwrites: cat.permission_overwrites ?? [] },
+        });
+      }
+    }
+  }
+  return { dryRun, count: fixed.length, channels: fixed };
 }
 
 /**
