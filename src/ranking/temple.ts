@@ -46,13 +46,35 @@ async function templeGet<T>(
   params: Record<string, string>,
   revalidate: number,
 ): Promise<T> {
-  const url = `${TEMPLE_BASE}/${path}?${new URLSearchParams(params)}`;
+  // encodeURIComponent, not URLSearchParams: names with spaces go out as %20
+  // rather than "+", the unambiguous form for any proxy/WAF in front of Temple.
+  const qs = Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&");
+  const url = `${TEMPLE_BASE}/${path}${qs ? `?${qs}` : ""}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
     next: { tags: [TEMPLE_TAG], revalidate },
   });
-  if (!res.ok) throw new TempleError(`TempleOSRS responded ${res.status}`);
-  const body = (await res.json()) as { error?: { Code?: number; Message?: string } } & T;
+  // Read as text first: Temple sits behind Cloudflare, whose block/challenge
+  // and error pages are HTML (sometimes with a 200). Parsing those as JSON
+  // used to surface "Unexpected token '<'" to visitors.
+  const text = await res.text();
+  let body: { error?: { Code?: number; Message?: string } } & T;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    console.error(
+      `[temple] ${path} returned non-JSON (HTTP ${res.status}):`,
+      text.slice(0, 300),
+    );
+    throw new TempleError(
+      `TempleOSRS sent an unexpected response (HTTP ${res.status})`,
+    );
+  }
+  if (!res.ok && !body.error) {
+    throw new TempleError(`TempleOSRS responded ${res.status}`);
+  }
   if (body.error) {
     // 402 is Temple's "not found / not synced" code.
     throw new TempleError(body.error.Message ?? "TempleOSRS error", body.error.Code === 402);

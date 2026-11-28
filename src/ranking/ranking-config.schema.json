@@ -66,6 +66,10 @@
           "icon_item_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "icon_url": {
+            "type": "string",
+            "format": "uri"
           }
         },
         "additionalProperties": true
@@ -180,6 +184,11 @@
           },
           "verification": {
             "$ref": "#/$defs/verification"
+          },
+          "icon_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Icon image URL (e.g. an OSRS Wiki image). Takes precedence over icon_item_id; use it for things without an item id (unlocks, POH objects)."
           }
         },
         "dependentRequired": {

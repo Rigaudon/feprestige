@@ -6,7 +6,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { rankingConfig as config } from "@/ranking/config";
 import { score, type AchievementResult } from "@/ranking/engine";
-import { requiredSlots, type AchievementDef, type PlayerData } from "@/ranking/types";
+import {
+  requiredSlots,
+  type AchievementDef,
+  type PlayerData,
+} from "@/ranking/types";
 
 const GAME_MODES: Record<number, string> = {
   0: "Main",
@@ -27,11 +31,23 @@ const fmtDate = (iso: string | null) =>
       })
     : "unknown";
 
-const iconId = (a: AchievementDef) =>
-  a.icon_item_id ??
-  (a.verification.type === "collection_item"
-    ? requiredSlots(a.verification)[0]?.item_id
-    : undefined);
+const itemIconUrl = (id: number) =>
+  `https://static.runelite.net/cache/item/icon/${id}.png`;
+
+/** icon_url, else icon_item_id, else the (first) collection-log slot's item. */
+const iconSrc = (a: {
+  icon_url?: string;
+  icon_item_id?: number;
+  verification?: AchievementDef["verification"];
+}) => {
+  if (a.icon_url) return a.icon_url;
+  const id =
+    a.icon_item_id ??
+    (a.verification?.type === "collection_item"
+      ? requiredSlots(a.verification)[0]?.item_id
+      : undefined);
+  return id ? itemIconUrl(id) : undefined;
+};
 
 // Exclusive groups made only of manual achievements (e.g. CA tiers) are a
 // single choice, so they render as a dropdown instead of checkboxes.
@@ -39,10 +55,15 @@ const selectGroups = (() => {
   const groups = new Map<string, AchievementDef[]>();
   for (const a of config.achievements) {
     if (a.enabled === false || !a.exclusive_group) continue;
-    groups.set(a.exclusive_group, [...(groups.get(a.exclusive_group) ?? []), a]);
+    groups.set(a.exclusive_group, [
+      ...(groups.get(a.exclusive_group) ?? []),
+      a,
+    ]);
   }
   return new Map(
-    [...groups].filter(([, items]) => items.every((a) => a.verification.type === "manual")),
+    [...groups].filter(([, items]) =>
+      items.every((a) => a.verification.type === "manual"),
+    ),
   );
 })();
 
@@ -55,7 +76,10 @@ export function RankCalculator() {
   const [error, setError] = useState<string | null>(null);
   const [claimed, setClaimed] = useState<Set<string>>(new Set());
 
-  const result = useMemo(() => score(config, player, claimed), [player, claimed]);
+  const result = useMemo(
+    () => score(config, player, claimed),
+    [player, claimed],
+  );
   const byKey = useMemo(
     () => new Map(result.achievements.map((a) => [a.def.key, a])),
     [result],
@@ -74,7 +98,9 @@ export function RankCalculator() {
         url.searchParams.set("rsn", data.rsn);
         window.history.replaceState(null, "", url);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : String(err)),
+      )
       .finally(() => setLoading(false));
 
   function lookup(rsn: string) {
@@ -128,13 +154,17 @@ export function RankCalculator() {
         </p>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-center gap-3">
-            {result.rank.icon_item_id ? <ItemIcon id={result.rank.icon_item_id} size={36} /> : null}
+            {iconSrc(result.rank) ? (
+              <Icon src={iconSrc(result.rank)!} size={36} />
+            ) : null}
             <h2 className="font-display text-3xl font-bold uppercase tracking-tight text-fg">
               {result.rank.name}
             </h2>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-right">
-            {metricLine ? <span className="text-sm text-fg-subtle">{metricLine}</span> : null}
+            {metricLine ? (
+              <span className="text-sm text-fg-subtle">{metricLine}</span>
+            ) : null}
             <span className="text-2xl font-semibold text-accent-strong">
               {fmt(result.total, 2)} {abbr}
             </span>
@@ -155,7 +185,8 @@ export function RankCalculator() {
               {result.missingRequirement ? (
                 <>
                   {" "}
-                  Needs {result.missingRequirement.map((a) => a.name).join(" or ")}.
+                  Needs{" "}
+                  {result.missingRequirement.map((a) => a.name).join(" or ")}.
                 </>
               ) : null}
             </>
@@ -172,7 +203,10 @@ export function RankCalculator() {
               value={`${fmt(s.points, 2)} ${abbr}`}
             />
           ))}
-          <Stat label="Achievements" value={`${fmt(result.achievementPoints)} ${abbr}`} />
+          <Stat
+            label="Achievements"
+            value={`${fmt(result.achievementPoints)} ${abbr}`}
+          />
         </dl>
       </section>
 
@@ -207,21 +241,25 @@ export function RankCalculator() {
           {error ? <p className="text-accent-hot">{error}</p> : null}
           {player ? (
             <p className="text-fg-subtle">
-              {GAME_MODES[player.gameMode] ?? "Unknown account type"} · TempleOSRS stats as of{" "}
-              {fmtDate(player.statsAsOf)}
-              {player.clog ? ` · collection log as of ${fmtDate(player.clog.asOf)}` : ""}
+              {GAME_MODES[player.gameMode] ?? "Unknown account type"} ·
+              TempleOSRS stats as of {fmtDate(player.statsAsOf)}
+              {player.clog
+                ? ` · collection log as of ${fmtDate(player.clog.asOf)}`
+                : ""}
             </p>
           ) : (
             <p className="text-fg-subtle">
-              Pulls your stats and collection log from TempleOSRS. Items it can verify are ticked
-              automatically; tick the rest yourself.
+              Pulls your stats and collection log from TempleOSRS. Items it can
+              verify are ticked automatically; tick the rest yourself.
             </p>
           )}
           {player && !player.clog ? (
             <p className="text-fg-muted">
-              No collection log on TempleOSRS
-              {player.clogError ? ` (${player.clogError})` : ""} — tick collection log items
-              yourself, or turn on collection log sync in the TempleOSRS RuneLite plugin.
+              Couldn&apos;t load your collection log from TempleOSRS
+              {player.clogError ? ` (${player.clogError})` : ""}. Tick
+              collection log items yourself, or try again shortly. If it
+              hasn&apos;t been synced, turn on collection log sync in the
+              TempleOSRS RuneLite plugin.
             </p>
           ) : null}
         </div>
@@ -236,33 +274,47 @@ export function RankCalculator() {
         const groupsHere = [
           ...new Set(
             items.flatMap((a) =>
-              a.exclusive_group && selectGroups.has(a.exclusive_group) ? [a.exclusive_group] : [],
+              a.exclusive_group && selectGroups.has(a.exclusive_group)
+                ? [a.exclusive_group]
+                : [],
             ),
           ),
         ];
-        const rows = items.filter((a) => !a.exclusive_group || !selectGroups.has(a.exclusive_group));
+        const rows = items.filter(
+          (a) => !a.exclusive_group || !selectGroups.has(a.exclusive_group),
+        );
         return (
           <section key={category.key}>
             <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-fg-muted">
               {category.name}
             </h3>
             {groupsHere.map((group) => {
-              const options = [...selectGroups.get(group)!].sort((a, b) => a.tier! - b.tier!);
-              const current = options.find((a) => claimed.has(a.key))?.key ?? "";
+              const options = [...selectGroups.get(group)!].sort(
+                (a, b) => a.tier! - b.tier!,
+              );
+              const selected = options.find((a) => claimed.has(a.key));
+              // Selected tier's icon; the lowest tier's, dimmed, for "None".
+              const icon = iconSrc(selected ?? options[0]);
               return (
-                <select
-                  key={group}
-                  value={current}
-                  onChange={(e) => chooseInGroup(group, e.target.value)}
-                  className="mb-3 w-full max-w-sm rounded-lg border border-border bg-surface px-4 py-3 text-fg outline-none focus:border-accent"
-                >
-                  <option value="">None</option>
-                  {options.map((a) => (
-                    <option key={a.key} value={a.key}>
-                      {a.name} (+{fmt(a.points)})
-                    </option>
-                  ))}
-                </select>
+                <div key={group} className="mb-3 flex items-center gap-3">
+                  <span
+                    className={`flex size-8 shrink-0 items-center justify-center ${selected ? "" : "opacity-40 grayscale"}`}
+                  >
+                    {icon ? <Icon key={icon} src={icon} size={28} /> : null}
+                  </span>
+                  <select
+                    value={selected?.key ?? ""}
+                    onChange={(e) => chooseInGroup(group, e.target.value)}
+                    className="w-full max-w-sm rounded-lg border border-border bg-surface px-4 py-3 text-fg outline-none focus:border-accent"
+                  >
+                    <option value="">None</option>
+                    {options.map((a) => (
+                      <option key={a.key} value={a.key}>
+                        {a.name} (+{fmt(a.points)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               );
             })}
             {rows.length > 0 ? (
@@ -285,9 +337,23 @@ export function RankCalculator() {
 }
 
 async function fetchPlayer(rsn: string): Promise<PlayerData> {
-  const res = await fetch(`/api/rank/lookup?rsn=${encodeURIComponent(rsn.trim())}`);
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.message ?? "Lookup failed.");
+  const res = await fetch(
+    `/api/rank/lookup?rsn=${encodeURIComponent(rsn.trim())}`,
+  );
+  // Tolerate a non-JSON reply (e.g. a host or proxy error page) so visitors see
+  // a readable message rather than a JSON parse error.
+  const text = await res.text();
+  let body: { message?: string } | PlayerData;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(
+      `The lookup service returned an unexpected response (HTTP ${res.status}). Try again in a minute.`,
+    );
+  }
+  if (!res.ok) {
+    throw new Error(("message" in body && body.message) || "Lookup failed.");
+  }
   return body as PlayerData;
 }
 
@@ -302,7 +368,7 @@ function AchievementRow({
 }) {
   const { def, detected, earned, counted } = result;
   const locked = detected === true;
-  const id = iconId(def);
+  const icon = iconSrc(def);
   return (
     <li className="border-b border-border">
       <label
@@ -317,7 +383,7 @@ function AchievementRow({
           className="size-4 shrink-0 accent-[var(--color-accent)]"
         />
         <span className="flex size-8 shrink-0 items-center justify-center">
-          {id ? <ItemIcon id={id} size={28} /> : null}
+          {icon ? <Icon src={icon} size={28} /> : null}
         </span>
         <span className={`flex-1 ${earned ? "text-fg" : "text-fg-muted"}`}>
           {def.name}
@@ -327,10 +393,14 @@ function AchievementRow({
             </span>
           ) : null}
           {earned && !counted ? (
-            <span className="ml-2 align-middle text-xs text-fg-subtle">(higher tier counts)</span>
+            <span className="ml-2 align-middle text-xs text-fg-subtle">
+              (higher tier counts)
+            </span>
           ) : null}
         </span>
-        <span className={`text-sm ${counted ? "text-accent-strong" : "text-fg-subtle"}`}>
+        <span
+          className={`text-sm ${counted ? "text-accent-strong" : "text-fg-subtle"}`}
+        >
           +{fmt(def.points)}
         </span>
       </label>
@@ -347,12 +417,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ItemIcon({ id, size }: { id: number; size: number }) {
+function Icon({ src, size }: { src: string; size: number }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
     <Image
-      src={`https://static.runelite.net/cache/item/icon/${id}.png`}
+      src={src}
       alt=""
       width={size}
       height={size}

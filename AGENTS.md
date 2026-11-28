@@ -222,7 +222,9 @@ verify. A what-if for the new ranking system that **feprestigebot** scores
   `manual | collection_item | green_log | collection_milestone | skill`). `collection_item` is one
   slot (`item_id` + `temple_category`) or `items: [...]` that must all be obtained, across
   categories if needed (e.g. Voidwaker pieces), each with optional `min_count` (Temple returns
-  per-item counts). Designed as the
+  per-item counts). Icons: `icon_url` (OSRS Wiki `/images/<File>.png` — use the small inventory
+  icon, not `_detail`) wins over `icon_item_id` (RuneLite item-icon cache), which defaults to the
+  first clog slot. Designed as the
   **shared contract** with the bot (mirrors its planned point_sources/ranks-as-data model;
   decimals as strings). Values were seeded from the bot's defaults — change values here, bump
   `config_version`. `config.ts` validates at module load, so a bad edit fails the build.

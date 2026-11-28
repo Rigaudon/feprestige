@@ -27,6 +27,12 @@ const nextConfig: NextConfig = {
         hostname: "static.runelite.net",
         pathname: "/cache/item/icon/**",
       },
+      // OSRS Wiki images, for icons without an item id (icon_url in the config).
+      {
+        protocol: "https",
+        hostname: "oldschool.runescape.wiki",
+        pathname: "/images/**",
+      },
     ],
   },
 };

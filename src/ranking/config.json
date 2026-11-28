@@ -1,49 +1,57 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 2,
+  "config_version": 5,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
     {
       "key": "smiley",
       "name": "Smiley",
-      "min_points": 0
+      "min_points": 0,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Guest.png"
     },
     {
       "key": "recruit",
       "name": "Recruit",
-      "min_points": 2500
+      "min_points": 2500,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Recruit.png"
     },
     {
       "key": "corporal",
       "name": "Corporal",
-      "min_points": 3500
+      "min_points": 3500,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Corporal.png"
     },
     {
       "key": "sergeant",
       "name": "Sergeant",
-      "min_points": 4500
+      "min_points": 4500,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Sergeant.png"
     },
     {
       "key": "lieutenant",
       "name": "Lieutenant",
-      "min_points": 6500
+      "min_points": 6500,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Lieutenant.png"
     },
     {
       "key": "captain",
       "name": "Captain",
-      "min_points": 9000
+      "min_points": 9000,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Captain.png"
     },
     {
       "key": "general",
       "name": "General",
-      "min_points": 12000
+      "min_points": 12000,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_General.png"
     },
     {
       "key": "colonel",
       "name": "Colonel",
-      "min_points": 15000
+      "min_points": 15000,
+      "icon_url": "https://oldschool.runescape.wiki/images/Clan_icon_-_Colonel.png"
     }
   ],
   "point_sources": [
@@ -172,6 +180,7 @@
       "points": 150,
       "exclusive_group": "collection_milestones",
       "tier": 2,
+      "icon_url": "https://oldschool.runescape.wiki/images/Collection_log.png",
       "verification": {
         "type": "collection_milestone",
         "min_slots": 750
@@ -184,6 +193,7 @@
       "points": 300,
       "exclusive_group": "collection_milestones",
       "tier": 3,
+      "icon_url": "https://oldschool.runescape.wiki/images/Collection_log.png",
       "verification": {
         "type": "collection_milestone",
         "min_slots": 1000
@@ -196,6 +206,7 @@
       "points": 500,
       "exclusive_group": "collection_milestones",
       "tier": 4,
+      "icon_url": "https://oldschool.runescape.wiki/images/Collection_log.png",
       "verification": {
         "type": "collection_milestone",
         "min_slots": 1250
@@ -208,6 +219,7 @@
       "points": 1000,
       "exclusive_group": "collection_milestones",
       "tier": 5,
+      "icon_url": "https://oldschool.runescape.wiki/images/Collection_log.png",
       "verification": {
         "type": "collection_milestone",
         "min_slots": 1500
@@ -217,9 +229,10 @@
       "key": "ca_elite",
       "name": "Elite",
       "category": "combat_achievements",
-      "points": 200,
+      "points": 500,
       "exclusive_group": "combat_achievements",
       "tier": 1,
+      "icon_url": "https://oldschool.runescape.wiki/images/Tztok_slayer_helmet.png",
       "verification": {
         "type": "manual"
       }
@@ -228,9 +241,10 @@
       "key": "ca_master",
       "name": "Master",
       "category": "combat_achievements",
-      "points": 600,
+      "points": 1500,
       "exclusive_group": "combat_achievements",
       "tier": 2,
+      "icon_url": "https://oldschool.runescape.wiki/images/Vampyric_slayer_helmet.png",
       "verification": {
         "type": "manual"
       }
@@ -239,9 +253,10 @@
       "key": "ca_grandmaster",
       "name": "Grandmaster",
       "category": "combat_achievements",
-      "points": 1200,
+      "points": 3000,
       "exclusive_group": "combat_achievements",
       "tier": 3,
+      "icon_url": "https://oldschool.runescape.wiki/images/Tzkal_slayer_helmet.png",
       "verification": {
         "type": "manual"
       }
@@ -482,6 +497,7 @@
       "name": "Blessed Quiver",
       "category": "prestige_pvm",
       "points": 200,
+      "icon_url": "https://oldschool.runescape.wiki/images/Blessed_Dizana%27s_quiver.png",
       "verification": {
         "type": "manual"
       }
@@ -514,6 +530,7 @@
       "category": "prestige_pvm",
       "points": 500,
       "description": "Unlock Blood Torva. Torva ownership is not required.",
+      "icon_url": "https://oldschool.runescape.wiki/images/Ancient_blood_ornament_kit.png",
       "verification": {
         "type": "manual"
       }
@@ -524,6 +541,7 @@
       "category": "prestige_pvm",
       "points": 500,
       "description": "Unlock the Radiant cosmetic.",
+      "icon_url": "https://oldschool.runescape.wiki/images/Purifying_sigil.png",
       "verification": {
         "type": "manual"
       }
@@ -670,6 +688,7 @@
       "name": "Ornate Rejuvenation Pool",
       "category": "miscellaneous",
       "points": 50,
+      "icon_url": "https://oldschool.runescape.wiki/images/Ornate_rejuvenation_pool_icon.png",
       "verification": {
         "type": "manual"
       }

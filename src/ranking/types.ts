@@ -8,6 +8,7 @@ export interface RankDef {
   min_points: number;
   requires_any_of?: string[];
   icon_item_id?: number;
+  icon_url?: string;
 }
 
 export interface PointSourceDef {
@@ -54,6 +55,8 @@ export interface AchievementDef {
   exclusive_group?: string;
   tier?: number;
   icon_item_id?: number;
+  /** Image URL (e.g. OSRS Wiki); wins over icon_item_id. */
+  icon_url?: string;
   verification: Verification;
 }
 
