@@ -81,36 +81,48 @@ export async function POST(req: NextRequest) {
 
   // Tiers in an exclusive group ("Elite") need their category to make sense.
   const categoryName = new Map(config.categories.map((c) => [c.key, c.name]));
-  const label = (a: (typeof result.achievements)[number]) =>
-    `${a.def.exclusive_group ? `${categoryName.get(a.def.category) ?? ""}: ` : ""}${a.def.name} (+${fmt(a.def.points)})`;
-  const verified = result.achievements
-    .filter((a) => a.counted && a.detected === true)
-    .map(label);
+  const verifiedCount = result.achievements.filter(
+    (a) => a.counted && a.detected === true,
+  ).length;
   const selfClaimed = [
     ...result.requirements
       .filter((r) => r.met && r.detected !== true)
-      .map((r) => `${r.def.name} (requirement)`),
+      .map((r) => ({ key: r.def.key, name: r.def.name })),
     ...result.achievements
       .filter((a) => a.counted && a.detected !== true)
-      .map(label),
+      .map((a) => ({
+        key: a.def.key,
+        name: a.def.exclusive_group
+          ? `${categoryName.get(a.def.category) ?? ""}: ${a.def.name}`
+          : a.def.name,
+      })),
   ];
   const missingReqs = result.requirements.filter((r) => !r.met).map((r) => r.def.name);
 
+  // The full itemised breakdown (with icons) lives on the site: this link
+  // re-opens the calculator with the same self-claimed ticks. Temple-verified
+  // items don't need to be in it — the page re-detects them on load.
+  const breakdownUrl =
+    `${SITE_URL}/rank-calculator?rsn=${encodeURIComponent(player.rsn)}` +
+    (selfClaimed.length
+      ? `&claimed=${selfClaimed.map((c) => c.key).sort().join(",")}`
+      : "");
+
   const lines = [
-    `**Starting rank: ${result.rank.name}** — ${fmt(result.total)} ${abbr}`,
-    result.next
-      ? result.pointsToNext > 0
-        ? `${fmt(result.pointsToNext)} ${abbr} to ${result.next.name}`
-        : `Enough ${abbr} for ${result.next.name}` +
-          (result.missingRequirement
-            ? ` (needs ${result.missingRequirement.map((a) => a.name).join(" or ")})`
-            : "")
-      : "Top rank",
+    `**${fmt(result.total)} ${abbr}** · ` +
+      (result.next
+        ? result.pointsToNext > 0
+          ? `${fmt(result.pointsToNext)} to ${result.next.name}`
+          : `enough for ${result.next.name}` +
+            (result.missingRequirement
+              ? ` (needs ${result.missingRequirement.map((a) => a.name).join(" or ")})`
+              : "")
+        : "top rank"),
     result.requirements.length === 0
       ? null
       : result.requirementsMet
-        ? "✅ Meets all minimum requirements"
-        : `⚠️ Minimum requirements: ${result.requirements.length - missingReqs.length}/${result.requirements.length} — missing ${missingReqs.join(", ")}`,
+        ? "✅ Meets the minimum requirements"
+        : `⚠️ Minimum requirements ${result.requirements.length - missingReqs.length}/${result.requirements.length} — missing ${clip(missingReqs.join(", "), 300)}`,
   ];
   const sameRsn = (a: string, b: string) =>
     a.toLowerCase().replace(/[\s_-]+/g, " ") === b.toLowerCase().replace(/[\s_-]+/g, " ");
@@ -118,32 +130,37 @@ export async function POST(req: NextRequest) {
     lines.push(`⚠️ RSN differs from the application form (**${formRsn}**)`);
   }
 
+  const rankIcon =
+    result.rank.icon_url ??
+    (result.rank.icon_item_id
+      ? `https://static.runelite.net/cache/item/icon/${result.rank.icon_item_id}.png`
+      : undefined);
   const date = (iso: string | null) => (iso ? iso.slice(0, 10) : "unknown");
   const embed = {
-    title: `Rank calculator — ${player.rsn}`,
-    url: `${SITE_URL}/rank-calculator?rsn=${encodeURIComponent(player.rsn)}`,
+    title: `${player.rsn} — ${result.rank.name}`,
+    url: breakdownUrl,
     color: 0xc9a34e,
+    ...(rankIcon ? { thumbnail: { url: rankIcon } } : {}),
     description: lines.filter(Boolean).join("\n"),
     fields: [
-      {
-        name: "Points",
-        value: list([
-          ...result.sources.map(
-            (s) =>
-              `${s.def.name}${s.value !== null ? ` (${fmt(s.value)})` : ""}: ${fmt(s.points)}`,
-          ),
-          `Achievements: ${fmt(result.achievementPoints)}`,
-        ]),
-      },
-      { name: `Verified by TempleOSRS (${verified.length})`, value: list(verified) },
-      {
-        name: `Self-claimed — needs proof (${selfClaimed.length})`,
-        value: list(selfClaimed),
-      },
+      ...result.sources.map((s) => ({
+        name: s.def.name,
+        value: `${fmt(s.points)} ${abbr}${s.value !== null ? ` (${fmt(s.value)})` : ""}`,
+        inline: true,
+      })),
+      { name: "Achievements", value: `${fmt(result.achievementPoints)} ${abbr}`, inline: true },
+      ...(selfClaimed.length
+        ? [
+            {
+              name: `Self-claimed — needs proof (${selfClaimed.length})`,
+              value: clip(selfClaimed.map((c) => c.name).join(" · "), MAX_FIELD),
+            },
+          ]
+        : []),
     ],
     footer: {
-      text: `Temple stats as of ${date(player.statsAsOf)} · collection log ${
-        player.clog ? `as of ${date(player.clog.asOf)}` : "unavailable"
+      text: `${verifiedCount} verified by TempleOSRS · stats ${date(player.statsAsOf)} · clog ${
+        player.clog ? date(player.clog.asOf) : "unavailable"
       }`,
     },
     timestamp: new Date().toISOString(),
@@ -155,6 +172,19 @@ export async function POST(req: NextRequest) {
         content: `<@${applicantId}> submitted their rank calculator result.`,
         allowed_mentions: { parse: [] },
         embeds: [embed],
+        // Link buttons cap urls at 512 chars; the title links there regardless.
+        ...(breakdownUrl.length <= 512
+          ? {
+              components: [
+                {
+                  type: 1,
+                  components: [
+                    { type: 2, style: 5, label: "View full breakdown", url: breakdownUrl },
+                  ],
+                },
+              ],
+            }
+          : {}),
       },
     });
   } catch (err) {
@@ -169,15 +199,7 @@ function fail(message: string, status: number) {
   return NextResponse.json({ message }, { status });
 }
 
-/** One item per line, truncated to fit an embed field. */
-function list(items: string[]): string {
-  if (items.length === 0) return "—";
-  let out = "";
-  for (let i = 0; i < items.length; i++) {
-    const line = `• ${items[i]}\n`;
-    const more = `…and ${items.length - i} more`;
-    if (out.length + line.length + more.length > MAX_FIELD) return out + more;
-    out += line;
-  }
-  return out.trimEnd();
+/** Truncates to `max` chars with an ellipsis. */
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }

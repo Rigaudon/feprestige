@@ -73,6 +73,11 @@ const selectGroups = (() => {
   );
 })();
 
+const CLAIMABLE_KEYS = new Set([
+  ...config.achievements.map((a) => a.key),
+  ...(config.requirements ?? []).map((r) => r.key),
+]);
+
 export function RankCalculator() {
   // A shared link (?rsn=Name) pre-fills and looks up on load. A Discord
   // application link (?app=<token>) also carries the RSN from the form.
@@ -87,7 +92,25 @@ export function RankCalculator() {
   const [player, setPlayer] = useState<PlayerData | null>(null);
   const [loading, setLoading] = useState(Boolean(initialRsn));
   const [error, setError] = useState<string | null>(null);
-  const [claimed, setClaimed] = useState<Set<string>>(new Set());
+  // ?claimed=key,key pre-ticks items, so a result can be shared as a link
+  // (the Discord post links here). Unknown keys are dropped.
+  const [claimed, setClaimed] = useState<Set<string>>(
+    () =>
+      new Set(
+        (params.get("claimed") ?? "")
+          .split(",")
+          .filter((k) => CLAIMABLE_KEYS.has(k)),
+      ),
+  );
+  // Keep ?claimed in the URL as boxes are ticked (no navigation).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const value = [...claimed].sort().join(",");
+    if ((url.searchParams.get("claimed") ?? "") === value) return;
+    if (value) url.searchParams.set("claimed", value);
+    else url.searchParams.delete("claimed");
+    window.history.replaceState(null, "", url);
+  }, [claimed]);
 
   const result = useMemo(
     () => score(config, player, claimed),
@@ -478,11 +501,20 @@ function SubmitApplication({
   claimed: ReadonlySet<string>;
 }) {
   const [state, setState] = useState<
-    { kind: "idle" } | { kind: "sending" } | { kind: "sent"; rank: string } | { kind: "error"; message: string }
+    | { kind: "idle" }
+    | { kind: "sending" }
+    | { kind: "sent"; rank: string; signature: string }
+    | { kind: "error"; message: string }
   >({ kind: "idle" });
+
+  // What would be sent now; after a successful send the button only comes
+  // back if this changes (or the send failed).
+  const signature = player ? `${player.rsn}|${[...claimed].sort().join(",")}` : "";
+  const changedSinceSent = state.kind === "sent" && state.signature !== signature;
 
   async function send() {
     if (!player) return;
+    const sending = signature;
     setState({ kind: "sending" });
     try {
       const res = await fetch("/api/rank/submit", {
@@ -495,7 +527,7 @@ function SubmitApplication({
         rank?: string;
       };
       if (!res.ok) throw new Error(body.message || `Failed (HTTP ${res.status}).`);
-      setState({ kind: "sent", rank: body.rank ?? "" });
+      setState({ kind: "sent", rank: body.rank ?? "", signature: sending });
     } catch (err) {
       setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
     }
@@ -516,27 +548,35 @@ function SubmitApplication({
       </h3>
       <p className="mt-1 text-sm text-fg-muted">
         Posts your rank, points and ticked items to your application channel for
-        staff to review. You can send again if you change anything.
+        staff to review.
       </p>
       {blocked ? (
         <p className="mt-3 text-sm text-accent-hot">{blocked}</p>
       ) : (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => void send()}
-            disabled={!player || state.kind === "sending"}
-            className="rounded-lg border border-accent/60 bg-accent/20 px-5 py-3 text-sm font-semibold text-accent-strong transition hover:bg-accent/30 disabled:opacity-50"
-          >
-            {state.kind === "sending"
-              ? "Sending…"
-              : state.kind === "sent"
-                ? "Send again"
-                : "Send to my application"}
-          </button>
+          {state.kind !== "sent" || changedSinceSent ? (
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!player || state.kind === "sending"}
+              className="rounded-lg border border-accent/60 bg-accent/20 px-5 py-3 text-sm font-semibold text-accent-strong transition hover:bg-accent/30 disabled:opacity-50"
+            >
+              {state.kind === "sending"
+                ? "Sending…"
+                : state.kind === "error"
+                  ? "Try again"
+                  : changedSinceSent
+                    ? "Send updated result"
+                    : "Send to my application"}
+            </button>
+          ) : null}
           <span className="text-sm">
             {!player ? (
               <span className="text-fg-subtle">Look up your RSN first.</span>
+            ) : changedSinceSent ? (
+              <span className="text-fg-muted">
+                You&apos;ve changed things since sending.
+              </span>
             ) : state.kind === "sent" ? (
               <span className="text-accent-strong">
                 Sent{state.rank ? ` (${state.rank})` : ""} — check your application channel in Discord.
