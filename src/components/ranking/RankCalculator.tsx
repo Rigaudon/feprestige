@@ -2,10 +2,15 @@
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { rankingConfig as config } from "@/ranking/config";
-import { score, type AchievementResult } from "@/ranking/engine";
+import {
+  score,
+  type AchievementResult,
+  type RequirementResult,
+  type ScoreResult,
+} from "@/ranking/engine";
 import {
   requiredSlots,
   type AchievementDef,
@@ -86,6 +91,42 @@ export function RankCalculator() {
   );
   const abbr = config.points_abbr ?? "points";
 
+  // Compact sticky bar: shown once the full result card scrolls out of view.
+  // On mobile the site header is sticky too, so the bar sits just below it;
+  // its height is measured rather than hardcoded.
+  const cardRef = useRef<HTMLElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [barTop, setBarTop] = useState(0);
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const header = document.querySelector<HTMLElement>("[data-site-header]");
+    let observer: IntersectionObserver | undefined;
+    const setup = () => {
+      const offset =
+        header && getComputedStyle(header).display !== "none"
+          ? header.offsetHeight
+          : 0;
+      setBarTop(offset);
+      observer?.disconnect();
+      observer = new IntersectionObserver(
+        ([entry]) =>
+          setPinned(
+            !entry.isIntersecting && entry.boundingClientRect.top < offset,
+          ),
+        { rootMargin: `-${offset}px 0px 0px 0px` },
+      );
+      observer.observe(card);
+    };
+    const frame = requestAnimationFrame(setup);
+    window.addEventListener("resize", setup);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", setup);
+      observer?.disconnect();
+    };
+  }, []);
+
   // Fetches and applies a lookup; state is only set in promise callbacks, so
   // this is safe to start from an effect.
   const runLookup = (rsn: string) =>
@@ -147,8 +188,19 @@ export function RankCalculator() {
 
   return (
     <div className="space-y-12">
+      <CompactRankBar
+        result={result}
+        abbr={abbr}
+        showRequirements={Boolean(player)}
+        pinned={pinned}
+        top={barTop}
+      />
+
       {/* ── Result ─────────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-border bg-surface/70 p-6 sm:p-8">
+      <section
+        ref={cardRef}
+        className="rounded-2xl border border-border bg-surface/70 p-6 sm:p-8"
+      >
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-fg-subtle">
           {player ? `Where ${player.rsn} would start` : "Where you would start"}
         </p>
@@ -194,6 +246,22 @@ export function RankCalculator() {
             "Top rank reached."
           )}
         </p>
+
+        {result.requirements.length > 0 ? (
+          result.requirementsMet ? (
+            <p className="mt-2 text-sm text-accent-strong">
+              Meets all minimum requirements.
+            </p>
+          ) : player ? (
+            <RequirementsAlert requirements={result.requirements} />
+          ) : (
+            <p className="mt-2 text-sm text-fg-muted">
+              Minimum requirements:{" "}
+              {result.requirements.filter((r) => r.met).length}/
+              {result.requirements.length} met.
+            </p>
+          )
+        ) : null}
 
         <dl className="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           {result.sources.map((s) => (
@@ -264,6 +332,29 @@ export function RankCalculator() {
           ) : null}
         </div>
       </section>
+
+      {/* ── Minimum requirements (pass/fail, no points) ───────── */}
+      {result.requirements.length > 0 ? (
+        <section id="requirements" className="scroll-mt-6">
+          <h3 className="mb-1 text-sm font-semibold uppercase tracking-wider text-fg-muted">
+            Minimum Requirements
+          </h3>
+          <p className="mb-3 text-sm text-fg-subtle">
+            Needed to join. These aren&apos;t worth points.
+          </p>
+          <ul className="grid gap-x-8 sm:grid-cols-2">
+            {result.requirements.map((r) => (
+              <RequirementRow
+                key={r.def.key}
+                result={r}
+                level={skillLevel(r, player)}
+                claimed={claimed.has(r.def.key)}
+                onToggle={() => toggle(r.def.key)}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* ── Achievements by category ──────────────────────────── */}
       {config.categories.map((category) => {
@@ -357,6 +448,128 @@ async function fetchPlayer(rsn: string): Promise<PlayerData> {
   return body as PlayerData;
 }
 
+/**
+ * Slim fixed bar mirroring the result card (rank, progress, points) while the
+ * card itself is scrolled out of view. Sits to the right of the desktop
+ * sidebar; `top` clears the sticky mobile header.
+ */
+function CompactRankBar({
+  result,
+  abbr,
+  showRequirements,
+  pinned,
+  top,
+}: {
+  result: ScoreResult;
+  abbr: string;
+  showRequirements: boolean;
+  pinned: boolean;
+  top: number;
+}) {
+  const icon = iconSrc(result.rank);
+  const met = result.requirements.filter((r) => r.met).length;
+  return (
+    <div
+      aria-hidden={!pinned}
+      inert={!pinned}
+      style={{ top }}
+      className={`fixed inset-x-0 z-30 border-b border-border bg-surface/85 backdrop-blur-xl transition duration-300 lg:left-64 ${
+        pinned
+          ? "translate-y-0 opacity-100"
+          : "pointer-events-none -translate-y-full opacity-0"
+      }`}
+    >
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-2 lg:px-10">
+        {icon ? <Icon src={icon} size={22} /> : null}
+        <span className="font-display text-base font-bold uppercase tracking-tight text-fg">
+          {result.rank.name}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="h-1 overflow-hidden rounded-full bg-surface-2">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-accent-hot transition-[width] duration-500"
+              style={{ width: `${result.progress}%` }}
+            />
+          </div>
+          <p className="mt-1 truncate text-xs text-fg-subtle">
+            {result.next
+              ? result.pointsToNext > 0
+                ? `${fmt(result.pointsToNext, 2)} ${abbr} to ${result.next.name}`
+                : `Enough ${abbr} for ${result.next.name}`
+              : "Top rank reached"}
+          </p>
+        </div>
+        {showRequirements && !result.requirementsMet ? (
+          <a
+            href="#requirements"
+            className="hidden shrink-0 rounded-full border border-accent-hot/50 bg-accent-hot/10 px-2.5 py-0.5 text-xs text-accent-hot sm:inline-block"
+            title="Doesn't meet the minimum requirements yet"
+          >
+            Reqs {met}/{result.requirements.length}
+          </a>
+        ) : null}
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-accent-strong">
+          {fmt(result.total, 2)} {abbr}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shown after a lookup when minimum requirements aren't all met. Separates
+ * what the data shows is missing from what it couldn't check (manual items, or
+ * a collection log Temple didn't return), which the visitor can tick.
+ */
+function RequirementsAlert({
+  requirements,
+}: {
+  requirements: RequirementResult[];
+}) {
+  const unmet = requirements.filter((r) => !r.met);
+  const missing = unmet.filter((r) => r.detected === false);
+  const unchecked = unmet.filter((r) => r.detected === null);
+  const names = (rs: RequirementResult[]) =>
+    rs.map((r) => r.def.name).join(", ");
+  return (
+    <div
+      role="alert"
+      className="mt-4 rounded-xl border border-accent-hot/50 bg-accent-hot/10 px-4 py-3 text-sm text-fg-muted"
+    >
+      <p className="font-semibold text-accent-hot">
+        Doesn&apos;t meet the minimum requirements yet (
+        {requirements.length - unmet.length}/{requirements.length} met)
+      </p>
+      {missing.length > 0 ? (
+        <p className="mt-1">
+          <span className="text-fg">Missing:</span> {names(missing)}.
+        </p>
+      ) : null}
+      {unchecked.length > 0 ? (
+        <p className="mt-1">
+          <span className="text-fg">Can&apos;t check automatically:</span>{" "}
+          {names(unchecked)}. Tick these below if you have them.
+        </p>
+      ) : null}
+      <a
+        href="#requirements"
+        className="mt-2 inline-block text-accent-strong underline-offset-2 hover:underline"
+      >
+        See minimum requirements ↓
+      </a>
+    </div>
+  );
+}
+
+/** The player's level in a single-skill requirement, for display. */
+function skillLevel(r: RequirementResult, player: PlayerData | null) {
+  const v = r.def.verification;
+  if (v.type !== "skill" || v.skills === "all" || v.skills.length !== 1) {
+    return undefined;
+  }
+  return player?.skills[v.skills[0]];
+}
+
 function AchievementRow({
   result,
   claimed,
@@ -367,13 +580,92 @@ function AchievementRow({
   onToggle: () => void;
 }) {
   const { def, detected, earned, counted } = result;
+  return (
+    <CheckRow
+      name={def.name}
+      description={def.description}
+      icon={iconSrc(def)}
+      detected={detected}
+      claimed={claimed}
+      done={earned}
+      onToggle={onToggle}
+      note={earned && !counted ? "(higher tier counts)" : undefined}
+      right={
+        <span
+          className={`text-sm ${counted ? "text-accent-strong" : "text-fg-subtle"}`}
+        >
+          +{fmt(def.points)}
+        </span>
+      }
+    />
+  );
+}
+
+function RequirementRow({
+  result,
+  level,
+  claimed,
+  onToggle,
+}: {
+  result: RequirementResult;
+  level: number | undefined;
+  claimed: boolean;
+  onToggle: () => void;
+}) {
+  const { def, detected, met } = result;
+  return (
+    <CheckRow
+      name={def.name}
+      description={def.description}
+      icon={iconSrc(def)}
+      detected={detected}
+      claimed={claimed}
+      done={met}
+      onToggle={onToggle}
+      right={
+        level !== undefined ? (
+          <span
+            className={`text-sm ${met ? "text-accent-strong" : "text-fg-subtle"}`}
+          >
+            Lvl {level}
+          </span>
+        ) : null
+      }
+    />
+  );
+}
+
+/**
+ * A checklist row. Items the data confirms (`detected === true`) are ticked
+ * and locked with a Temple tag; everything else can be ticked by hand.
+ */
+function CheckRow({
+  name,
+  description,
+  icon,
+  detected,
+  claimed,
+  done,
+  onToggle,
+  note,
+  right,
+}: {
+  name: string;
+  description?: string;
+  icon: string | undefined;
+  detected: boolean | null;
+  claimed: boolean;
+  done: boolean;
+  onToggle: () => void;
+  note?: string;
+  right?: React.ReactNode;
+}) {
   const locked = detected === true;
-  const icon = iconSrc(def);
   return (
     <li className="border-b border-border">
       <label
         className={`flex items-center gap-3 py-3 ${locked ? "cursor-default" : "cursor-pointer"}`}
-        title={def.description}
+        title={description}
       >
         <input
           type="checkbox"
@@ -385,24 +677,20 @@ function AchievementRow({
         <span className="flex size-8 shrink-0 items-center justify-center">
           {icon ? <Icon src={icon} size={28} /> : null}
         </span>
-        <span className={`flex-1 ${earned ? "text-fg" : "text-fg-muted"}`}>
-          {def.name}
+        <span className={`flex-1 ${done ? "text-fg" : "text-fg-muted"}`}>
+          {name}
           {locked ? (
             <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 align-middle font-mono text-[10px] uppercase tracking-wider text-accent-strong">
               Temple
             </span>
           ) : null}
-          {earned && !counted ? (
+          {note ? (
             <span className="ml-2 align-middle text-xs text-fg-subtle">
-              (higher tier counts)
+              {note}
             </span>
           ) : null}
         </span>
-        <span
-          className={`text-sm ${counted ? "text-accent-strong" : "text-fg-subtle"}`}
-        >
-          +{fmt(def.points)}
-        </span>
+        {right}
       </label>
     </li>
   );

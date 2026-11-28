@@ -27,9 +27,12 @@ export interface CategoryDef {
 
 export type Verification =
   | { type: "manual" }
-  // One slot (item_id + temple_category), or several that must ALL be obtained
-  // (`items`, possibly across categories). `min_count` = obtained at least N times.
-  | ({ type: "collection_item" } & (CollectionSlot | { items: CollectionSlot[] }))
+  // One slot (item_id + temple_category), or a list of slots (`items`, possibly
+  // across categories) that must ALL be obtained — or ANY one, with
+  // `match: "any"`. `min_count` = obtained at least N times.
+  | ({ type: "collection_item" } & (
+      CollectionSlot | { items: CollectionSlot[]; match?: "all" | "any" }
+    ))
   | { type: "green_log"; temple_category: string; excluded_item_ids?: number[] }
   | { type: "collection_milestone"; min_slots: number }
   | { type: "skill"; skills: "all" | string[]; min_level: number };
@@ -41,7 +44,9 @@ export interface CollectionSlot {
 }
 
 /** The slots a collection_item verification requires, single or list form. */
-export function requiredSlots(v: Extract<Verification, { type: "collection_item" }>): CollectionSlot[] {
+export function requiredSlots(
+  v: Extract<Verification, { type: "collection_item" }>,
+): CollectionSlot[] {
   return "items" in v ? v.items : [v];
 }
 
@@ -60,6 +65,19 @@ export interface AchievementDef {
   verification: Verification;
 }
 
+/**
+ * A minimum requirement to join (stats, key items). Pass/fail, worth no
+ * points; uses the same verification types as achievements.
+ */
+export interface RequirementDef {
+  key: string;
+  name: string;
+  description?: string;
+  icon_item_id?: number;
+  icon_url?: string;
+  verification: Verification;
+}
+
 export interface RankingConfig {
   schema_version: 1;
   config_version: number;
@@ -69,7 +87,36 @@ export interface RankingConfig {
   point_sources: PointSourceDef[];
   categories: CategoryDef[];
   achievements: AchievementDef[];
+  requirements?: RequirementDef[];
 }
+
+/** Skill names as TempleOSRS spells them (`<Skill>_level` fields). */
+export const SKILLS = [
+  "Attack",
+  "Defence",
+  "Strength",
+  "Hitpoints",
+  "Ranged",
+  "Prayer",
+  "Magic",
+  "Cooking",
+  "Woodcutting",
+  "Fletching",
+  "Fishing",
+  "Firemaking",
+  "Crafting",
+  "Smithing",
+  "Mining",
+  "Herblore",
+  "Agility",
+  "Thieving",
+  "Slayer",
+  "Farming",
+  "Runecraft",
+  "Hunter",
+  "Construction",
+  "Sailing",
+] as const;
 
 /** Metric keys the engine knows how to read off PlayerData. */
 export const METRIC_KEYS = [
@@ -91,7 +138,10 @@ export interface PlayerData {
   skills: Record<string, number>;
   statsAsOf: string | null;
   /** Collection log per Temple category (item id -> count obtained), or null if not synced. */
-  clog: { categories: Record<string, Record<string, number>>; asOf: string | null } | null;
+  clog: {
+    categories: Record<string, Record<string, number>>;
+    asOf: string | null;
+  } | null;
   /** Why `clog` is null, when Temple told us. */
   clogError?: string;
   /** Full item list of each category a green log needs. */

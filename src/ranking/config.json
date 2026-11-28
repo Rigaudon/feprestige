@@ -1,7 +1,7 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 6,
+  "config_version": 8,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
@@ -105,27 +105,6 @@
     }
   ],
   "achievements": [
-    {
-      "key": "barrows_gloves",
-      "name": "Barrows Gloves",
-      "category": "account_progression",
-      "points": 25,
-      "icon_item_id": 7462,
-      "verification": {
-        "type": "manual"
-      }
-    },
-    {
-      "key": "fire_cape",
-      "name": "Fire Cape",
-      "category": "account_progression",
-      "points": 25,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 6570,
-        "temple_category": "the_fight_caves"
-      }
-    },
     {
       "key": "music_cape",
       "name": "Music Cape",
@@ -466,6 +445,107 @@
       }
     },
     {
+      "key": "amulet_of_rancour",
+      "name": "Amulet of Rancour",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Verified through the Araxyte fang collection log slot.",
+      "icon_item_id": 29801,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 29799,
+        "temple_category": "araxxor"
+      }
+    },
+    {
+      "key": "hydra_leather",
+      "name": "Hydra Leather",
+      "category": "prestigious_items",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22983,
+        "temple_category": "alchemical_hydra"
+      }
+    },
+    {
+      "key": "dragon_hunter_lance",
+      "name": "Dragon Hunter Lance",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Verified through the Hydra's claw collection log slot.",
+      "icon_item_id": 22978,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22966,
+        "temple_category": "alchemical_hydra"
+      }
+    },
+    {
+      "key": "zamorak_godsword",
+      "name": "Zamorak Godsword",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Verified through the Zamorak hilt collection log slot.",
+      "icon_item_id": 11808,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 11816,
+        "temple_category": "kril_tsutsaroth"
+      }
+    },
+    {
+      "key": "toxic_blowpipe",
+      "name": "Toxic Blowpipe",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Verified through the Tanzanite fang collection log slot.",
+      "icon_item_id": 12924,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 12922,
+        "temple_category": "zulrah"
+      }
+    },
+    {
+      "key": "venator_bow",
+      "name": "Venator Bow",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Verified through 5 Venator shards in the collection log.",
+      "icon_item_id": 27612,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27614,
+        "temple_category": "phantom_muspah",
+        "min_count": 5
+      }
+    },
+    {
+      "key": "arcane_prayer_scroll",
+      "name": "Arcane Prayer Scroll (Augury)",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Unlocks Augury.",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21079,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "dexterous_prayer_scroll",
+      "name": "Dexterous Prayer Scroll (Rigour)",
+      "category": "prestigious_items",
+      "points": 50,
+      "description": "Unlocks Rigour.",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21034,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
       "key": "bandos_godsword",
       "name": "Bandos Godsword",
       "category": "prestigious_items",
@@ -524,23 +604,14 @@
       }
     },
     {
-      "key": "cox_prayer_scrolls",
-      "name": "Augury + Rigour Prayer Scrolls",
+      "key": "ascension_crossbows",
+      "name": "Ascension Crossbows",
       "category": "prestigious_items",
       "points": 100,
-      "description": "Both the Arcane (Augury) and Dexterous (Rigour) prayer scrolls.",
       "verification": {
         "type": "collection_item",
-        "items": [
-          {
-            "item_id": 21079,
-            "temple_category": "chambers_of_xeric"
-          },
-          {
-            "item_id": 21034,
-            "temple_category": "chambers_of_xeric"
-          }
-        ]
+        "item_id": 34681,
+        "temple_category": "the_fractured_archive"
       }
     },
     {
@@ -893,6 +964,177 @@
           {
             "item_id": 24421,
             "temple_category": "the_nightmare"
+          }
+        ]
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "key": "req_attack",
+      "name": "99 Attack",
+      "icon_url": "https://oldschool.runescape.wiki/images/Attack_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Attack"
+        ],
+        "min_level": 99
+      }
+    },
+    {
+      "key": "req_strength",
+      "name": "99 Strength",
+      "icon_url": "https://oldschool.runescape.wiki/images/Strength_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Strength"
+        ],
+        "min_level": 99
+      }
+    },
+    {
+      "key": "req_defence",
+      "name": "99 Defence",
+      "icon_url": "https://oldschool.runescape.wiki/images/Defence_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Defence"
+        ],
+        "min_level": 99
+      }
+    },
+    {
+      "key": "req_ranged",
+      "name": "99 Ranged",
+      "icon_url": "https://oldschool.runescape.wiki/images/Ranged_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Ranged"
+        ],
+        "min_level": 99
+      }
+    },
+    {
+      "key": "req_magic",
+      "name": "99 Magic",
+      "icon_url": "https://oldschool.runescape.wiki/images/Magic_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Magic"
+        ],
+        "min_level": 99
+      }
+    },
+    {
+      "key": "req_prayer",
+      "name": "77 Prayer",
+      "icon_url": "https://oldschool.runescape.wiki/images/Prayer_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Prayer"
+        ],
+        "min_level": 77
+      }
+    },
+    {
+      "key": "req_slayer",
+      "name": "93 Slayer",
+      "icon_url": "https://oldschool.runescape.wiki/images/Slayer_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Slayer"
+        ],
+        "min_level": 93
+      }
+    },
+    {
+      "key": "req_herblore",
+      "name": "78 Herblore",
+      "icon_url": "https://oldschool.runescape.wiki/images/Herblore_icon.png",
+      "verification": {
+        "type": "skill",
+        "skills": [
+          "Herblore"
+        ],
+        "min_level": 78
+      }
+    },
+    {
+      "key": "req_barrows_gloves",
+      "name": "Barrows Gloves",
+      "icon_item_id": 7462,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "req_fire_cape",
+      "name": "Fire Cape",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 6570,
+        "temple_category": "the_fight_caves"
+      }
+    },
+    {
+      "key": "req_amulet_of_torture",
+      "name": "Amulet of Torture",
+      "description": "Assumed met when your collection log shows 3 or more zenyte shards (one for each of the three zenyte pieces).",
+      "icon_item_id": 19553,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 19529,
+        "temple_category": "gloughs_experiments",
+        "min_count": 3
+      }
+    },
+    {
+      "key": "req_necklace_of_anguish",
+      "name": "Necklace of Anguish",
+      "description": "Assumed met when your collection log shows 3 or more zenyte shards (one for each of the three zenyte pieces).",
+      "icon_item_id": 19547,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 19529,
+        "temple_category": "gloughs_experiments",
+        "min_count": 3
+      }
+    },
+    {
+      "key": "req_tormented_bracelet",
+      "name": "Tormented Bracelet",
+      "description": "Assumed met when your collection log shows 3 or more zenyte shards (one for each of the three zenyte pieces).",
+      "icon_item_id": 19544,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 19529,
+        "temple_category": "gloughs_experiments",
+        "min_count": 3
+      }
+    },
+    {
+      "key": "req_deadeye_or_rigour",
+      "name": "Deadeye or Rigour Prayer Scroll",
+      "icon_item_id": 30626,
+      "description": "Either the Deadeye prayer scroll (Royal Titans) or the Dexterous prayer scroll (Rigour, Chambers of Xeric).",
+      "verification": {
+        "type": "collection_item",
+        "match": "any",
+        "items": [
+          {
+            "item_id": 30626,
+            "temple_category": "royal_titans"
+          },
+          {
+            "item_id": 21034,
+            "temple_category": "chambers_of_xeric"
           }
         ]
       }

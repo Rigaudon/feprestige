@@ -221,8 +221,11 @@ verify. A what-if for the new ranking system that **feprestigebot** scores
   `exclusive_group`+`tier` where only the top earned tier counts, and a `verification` of
   `manual | collection_item | green_log | collection_milestone | skill`). `collection_item` is one
   slot (`item_id` + `temple_category`) or `items: [...]` that must all be obtained, across
-  categories if needed (e.g. Voidwaker pieces), each with optional `min_count` (Temple returns
-  per-item counts). Icons: `icon_url` (OSRS Wiki `/images/<File>.png` — use the small inventory
+  categories if needed (e.g. Voidwaker pieces) — or any one with `match: "any"` — each with
+  optional `min_count` (Temple returns per-item counts). `requirements` is a separate pass/fail
+  list (minimum stats + key items to join, no points) using the same verification types; its
+  keys share one namespace with achievements. Zenyte jewellery isn't in the clog, so Torture /
+  Anguish / Tormented are each assumed met at 3+ zenyte shards (`min_count: 3`). Icons: `icon_url` (OSRS Wiki `/images/<File>.png` — use the small inventory
   icon, not `_detail`) wins over `icon_item_id` (RuneLite item-icon cache), which defaults to the
   first clog slot. Designed as the
   **shared contract** with the bot (mirrors its planned point_sources/ranks-as-data model;

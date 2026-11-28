@@ -16,6 +16,8 @@ import {
   PointSourceDef,
   RankDef,
   RankingConfig,
+  RequirementDef,
+  Verification,
 } from "./types";
 
 // ── Strategies: how a metric value becomes points ─────────────────────────────
@@ -55,22 +57,30 @@ export const STRATEGIES: Record<string, Strategy> = {
  * `null` means the data needed isn't available (not synced / manual-only), so
  * the visitor may claim it themselves.
  */
-export function detect(a: AchievementDef, player: PlayerData | null): boolean | null {
+export function detect(
+  a: { verification: Verification },
+  player: PlayerData | null,
+): boolean | null {
   if (!player) return null;
   const v = a.verification;
   switch (v.type) {
     case "manual":
       return null;
     case "collection_item": {
-      // Every slot must be obtained (min_count times); unknown if any of the
-      // categories wasn't returned.
-      let all = true;
-      for (const slot of requiredSlots(v)) {
+      // Each slot: obtained (min_count times) -> true, not -> false, or
+      // null when its category wasn't returned.
+      const states = requiredSlots(v).map((slot) => {
         const items = player.clog?.categories[slot.temple_category];
-        if (!items) return null;
-        if ((items[slot.item_id] ?? 0) < (slot.min_count ?? 1)) all = false;
+        return items
+          ? (items[slot.item_id] ?? 0) >= (slot.min_count ?? 1)
+          : null;
+      });
+      if ("match" in v && v.match === "any") {
+        if (states.includes(true)) return true;
+        return states.includes(null) ? null : false;
       }
-      return all;
+      if (states.includes(false)) return false;
+      return states.includes(null) ? null : true;
     }
     case "green_log": {
       const items = player.clog?.categories[v.temple_category];
@@ -109,7 +119,16 @@ export interface AchievementResult {
   counted: boolean;
 }
 
+export interface RequirementResult {
+  def: RequirementDef;
+  detected: boolean | null;
+  met: boolean;
+}
+
 export interface ScoreResult {
+  /** Minimum requirements to join; pass/fail, no points. */
+  requirements: RequirementResult[];
+  requirementsMet: boolean;
   sources: SourceResult[];
   achievements: AchievementResult[];
   sourcePoints: number;
@@ -134,9 +153,18 @@ export function score(
     .map((def) => {
       const value = player?.metrics[def.metric as MetricKey] ?? null;
       const points =
-        value === null ? 0 : Math.max(0, STRATEGIES[def.strategy].points(value, def.params));
+        value === null
+          ? 0
+          : Math.max(0, STRATEGIES[def.strategy].points(value, def.params));
       return { def, value, points };
     });
+
+  const requirements: RequirementResult[] = (config.requirements ?? []).map(
+    (def) => {
+      const detected = detect(def, player);
+      return { def, detected, met: detected === true || claimed.has(def.key) };
+    },
+  );
 
   const enabled = config.achievements.filter((a) => a.enabled !== false);
   const evaluated = enabled.map((def) => {
@@ -148,14 +176,18 @@ export function score(
   const topTier = new Map<string, number>();
   for (const { def, earned } of evaluated) {
     if (!earned || !def.exclusive_group) continue;
-    topTier.set(def.exclusive_group, Math.max(topTier.get(def.exclusive_group) ?? 0, def.tier!));
+    topTier.set(
+      def.exclusive_group,
+      Math.max(topTier.get(def.exclusive_group) ?? 0, def.tier!),
+    );
   }
 
   const achievements: AchievementResult[] = evaluated.map((r) => ({
     ...r,
     counted:
       r.earned &&
-      (!r.def.exclusive_group || topTier.get(r.def.exclusive_group) === r.def.tier),
+      (!r.def.exclusive_group ||
+        topTier.get(r.def.exclusive_group) === r.def.tier),
   }));
 
   const sourcePoints = round2(sources.reduce((sum, s) => sum + s.points, 0));
@@ -195,7 +227,10 @@ export function score(
   const next = config.ranks[index + 1] ?? null;
   const pointsToNext = next ? round2(Math.max(0, next.min_points - total)) : 0;
   const progress = next
-    ? Math.min(100, ((total - rank.min_points) / (next.min_points - rank.min_points)) * 100)
+    ? Math.min(
+        100,
+        ((total - rank.min_points) / (next.min_points - rank.min_points)) * 100,
+      )
     : 100;
   const missingRequirement =
     next && !meetsRequirement(next)
@@ -203,6 +238,8 @@ export function score(
       : null;
 
   return {
+    requirements,
+    requirementsMet: requirements.every((r) => r.met),
     sources,
     achievements,
     sourcePoints,

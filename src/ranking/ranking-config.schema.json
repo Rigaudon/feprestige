@@ -201,6 +201,42 @@
         },
         "additionalProperties": true
       }
+    },
+    "requirements": {
+      "type": "array",
+      "description": "Minimum requirements to join (stats, key items). Pass/fail, worth no points. Keys share one namespace with achievements.",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "verification"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/key"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon_item_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "icon_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "verification": {
+            "$ref": "#/$defs/verification"
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
@@ -224,7 +260,7 @@
           }
         },
         {
-          "description": "One collection log slot (item_id + temple_category), or `items`: several slots that must all be obtained, possibly across categories.",
+          "description": "One collection log slot (item_id + temple_category), or `items`: several slots (possibly across categories) that must all be obtained, or any one with match: \"any\".",
           "oneOf": [
             {
               "type": "object",
@@ -266,6 +302,14 @@
                   "items": {
                     "$ref": "#/$defs/collection_slot"
                   }
+                },
+                "match": {
+                  "enum": [
+                    "all",
+                    "any"
+                  ],
+                  "default": "all",
+                  "description": "all: every slot must be obtained; any: at least one."
                 }
               }
             }

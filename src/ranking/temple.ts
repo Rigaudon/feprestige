@@ -12,18 +12,11 @@
 //
 // Temple answers errors with HTTP 200 and `{ error: { Code, Message } }`.
 
-import type { PlayerData } from "./types";
+import { SKILLS, type PlayerData } from "./types";
 
 const TEMPLE_BASE = "https://templeosrs.com/api";
 const USER_AGENT = "FE Prestige clan site (github.com/feprestige)";
 export const TEMPLE_TAG = "temple";
-
-const SKILLS = [
-  "Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic",
-  "Cooking", "Woodcutting", "Fletching", "Fishing", "Firemaking", "Crafting",
-  "Smithing", "Mining", "Herblore", "Agility", "Thieving", "Slayer", "Farming",
-  "Runecraft", "Hunter", "Construction", "Sailing",
-];
 
 export class TempleError extends Error {
   constructor(
@@ -77,7 +70,10 @@ async function templeGet<T>(
   }
   if (body.error) {
     // 402 is Temple's "not found / not synced" code.
-    throw new TempleError(body.error.Message ?? "TempleOSRS error", body.error.Code === 402);
+    throw new TempleError(
+      body.error.Message ?? "TempleOSRS error",
+      body.error.Code === 402,
+    );
   }
   return body;
 }
@@ -117,7 +113,8 @@ type CatalogResponse = Record<string, Record<string, number[]>>;
 /** Temple timestamps are "YYYY-MM-DD HH:MM:SS" in UTC. */
 const toIso = (s: string | undefined) => (s ? `${s.replace(" ", "T")}Z` : null);
 
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const num = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) ? v : undefined;
 
 export async function lookupPlayer(
   rsn: string,

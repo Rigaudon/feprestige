@@ -177,7 +177,11 @@ export function Sidebar({
       </aside>
 
       {/* Mobile top bar. */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-surface/80 px-4 py-3 backdrop-blur-xl lg:hidden">
+      {/* data-site-header: pages with their own sticky bars measure this to
+          sit just below it on mobile (e.g. the rank calculator). */}
+      <header
+        data-site-header
+        className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-surface/80 px-4 py-3 backdrop-blur-xl lg:hidden">
         {brandBlock}
         <button
           type="button"
