@@ -16,8 +16,8 @@ import { lookupPlayer, normalizeRsn, TempleError } from "@/ranking/temple";
 // NOT trusted: we re-fetch Temple and re-score here, and the post separates
 // what Temple verified from what the applicant ticked themselves.
 
-/** Keep the self-claimed list to a few lines; the breakdown link has the rest. */
-const SELF_CLAIMED_MAX = 300;
+/** Keep the self-claimed list short; the breakdown link has the rest. */
+const SELF_CLAIMED_LINES = 10;
 
 export async function POST(req: NextRequest) {
   let body: { token?: unknown; rsn?: unknown; claimed?: unknown };
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
         ? [
             {
               name: `Self-claimed — needs proof (${selfClaimed.length})`,
-              value: joinClipped(selfClaimed.map((c) => c.name), SELF_CLAIMED_MAX),
+              value: linesClipped(selfClaimed.map((c) => c.name), SELF_CLAIMED_LINES),
             },
           ]
         : []),
@@ -205,19 +205,12 @@ function fail(message: string, status: number) {
   return NextResponse.json({ message }, { status });
 }
 
-/** "a · b · c … +N more", keeping whole names and staying within `max` chars. */
-function joinClipped(names: string[], max: number): string {
-  let out = "";
-  for (let i = 0; i < names.length; i++) {
-    const next = out ? `${out} · ${names[i]}` : names[i];
-    const rest = names.length - i - 1;
-    const suffix = rest > 0 ? ` … +${rest} more` : "";
-    if (next.length + suffix.length > max) {
-      return `${out || clip(names[i], max - 12)} … +${names.length - i - (out ? 0 : 1)} more`;
-    }
-    out = next;
-  }
-  return out;
+/** One "• name" per line, at most `maxLines`, then "… +N more". */
+function linesClipped(names: string[], maxLines: number): string {
+  const shown = names.length > maxLines ? names.slice(0, maxLines - 1) : names;
+  const lines = shown.map((n) => `• ${clip(n, 80)}`);
+  if (shown.length < names.length) lines.push(`… +${names.length - shown.length} more`);
+  return lines.join("\n");
 }
 
 /** Truncates to `max` chars with an ellipsis. */
