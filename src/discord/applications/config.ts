@@ -12,6 +12,16 @@ export const GUILD_ID = "1257031300741857281";
 /** Category new application channels are created under (matched by id, so it can be renamed). */
 export const APPLICATIONS_CATEGORY_ID = "1485801638127079565";
 
+/**
+ * Roles pinged on (and given access to) rank requests: Moderator, Co-Owner,
+ * Staff. Applications instead ping whoever the category grants View Channel.
+ */
+export const RANK_REQUEST_ROLE_IDS = [
+  "1257031300880007244", // Moderator
+  "1257031300880007245", // Co-Owner
+  "1476647360284332145", // Staff
+];
+
 /** Where the "Apply" panel is posted (✅〢apply✅). */
 export const APPLY_CHANNEL_ID = "1485800691409617006";
 

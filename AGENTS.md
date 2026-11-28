@@ -268,6 +268,13 @@ Gateway bot on the same application would stop receiving them.
   (today: `@applications`). Change who handles applications by editing the category — no deploy.
   Applicants only get a member overwrite, so they never count as staff (staff testing with
   their own application can still close it).
+- **Rank requests** (replaces Tickets v2's "REQUEST RANK"): a second panel button. No
+  questions — it opens `rank-<username>` in the same category (topic `Rank request from <@id>`,
+  one open per member, independent of applications) with the same calculator link and Close
+  button. The link token carries `k: "rank"` and the member's server nickname as the RSN
+  hint (no "differs from form" warning). Unlike applications, it pings **Moderator, Co-Owner,
+  Staff** (`RANK_REQUEST_ROLE_IDS` in `config.ts`) and grants them access on top of the
+  category's permissions — so those roles count as staff there.
 - **Slash commands** (staff, in any channel under the applications category, incl. old Tickets
   v2 ones): `/application add <user>`, `/application remove <user>` (not the applicant), and
   `/application close` (no confirm; the button keeps one). Grouped under `/application` because

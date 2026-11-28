@@ -76,14 +76,15 @@ const selectGroups = (() => {
 
 export function RankCalculator() {
   // A shared link (?rsn=Name) pre-fills and looks up on load. A Discord
-  // application link (?app=<token>) also carries the RSN from the form.
+  // application / rank-request link (?app=<token>) also carries an RSN hint.
   const params = useSearchParams();
   const appToken = params.get("app");
   const application = useMemo(
     () => (appToken ? readLinkPayload(appToken) : null),
     [appToken],
   );
-  const initialRsn = params.get("rsn") ?? application?.r ?? "";
+  const initialRsn = params.get("rsn") || application?.r || "";
+  const noun = application?.k === "rank" ? "rank request" : "application";
   const [rsnInput, setRsnInput] = useState(initialRsn);
   const [player, setPlayer] = useState<PlayerData | null>(null);
   const [loading, setLoading] = useState(Boolean(initialRsn));
@@ -217,12 +218,12 @@ export function RankCalculator() {
           className="rounded-xl border border-accent/50 bg-accent/10 px-5 py-4 text-sm text-fg-muted"
         >
           <span className="font-display font-semibold uppercase tracking-wide text-accent-strong">
-            Clan application
+            {application?.k === "rank" ? "Rank request" : "Clan application"}
           </span>{" "}
           — check your stats pulled through, tick anything TempleOSRS can&apos;t
           verify, then press{" "}
           <a href="#submit-application" className="text-accent-strong underline-offset-2 hover:underline">
-            Send to my application
+            Send to my {noun}
           </a>{" "}
           at the bottom. Be ready to show screenshots of anything you tick.
         </div>
@@ -468,6 +469,7 @@ export function RankCalculator() {
         <SubmitApplication
           token={appToken}
           invalid={!application}
+          noun={noun}
           player={player}
           claimed={claimed}
         />
@@ -477,18 +479,21 @@ export function RankCalculator() {
 }
 
 /**
- * Sends the result to the applicant's Discord application channel. The server
+ * Sends the result to the member's Discord application / rank-request channel. The server
  * re-fetches Temple and re-scores (it doesn't trust this page's numbers); we
  * only send the RSN and the keys of what was ticked.
  */
 function SubmitApplication({
   token,
   invalid,
+  noun,
   player,
   claimed,
 }: {
   token: string;
   invalid: boolean;
+  /** "application" or "rank request". */
+  noun: string;
   player: PlayerData | null;
   claimed: ReadonlySet<string>;
 }) {
@@ -527,7 +532,7 @@ function SubmitApplication({
 
   // Expiry/signature are checked by the server, which explains on send.
   const blocked = invalid
-    ? "This application link looks broken. Use the link from your application channel in Discord."
+    ? "This link looks broken. Use the link from your channel in Discord."
     : null;
 
   return (
@@ -536,11 +541,11 @@ function SubmitApplication({
       className="scroll-mt-24 rounded-2xl border border-accent/50 bg-accent/10 p-6"
     >
       <h3 className="font-display text-lg font-bold uppercase tracking-tight text-fg">
-        Send to my application
+        Send to my {noun}
       </h3>
       <p className="mt-1 text-sm text-fg-muted">
-        Posts your rank, points and ticked items to your application channel for
-        staff to review.
+        Posts your rank, points and ticked items to your {noun} channel for staff
+        to review.
       </p>
       {blocked ? (
         <p className="mt-3 text-sm text-accent-hot">{blocked}</p>
@@ -559,7 +564,7 @@ function SubmitApplication({
                   ? "Try again"
                   : changedSinceSent
                     ? "Send updated result"
-                    : "Send to my application"}
+                    : `Send to my ${noun}`}
             </button>
           ) : null}
           <span className="text-sm">
@@ -571,7 +576,7 @@ function SubmitApplication({
               </span>
             ) : state.kind === "sent" ? (
               <span className="text-accent-strong">
-                Sent{state.rank ? ` (${state.rank})` : ""} — check your application channel in Discord.
+                Sent{state.rank ? ` (${state.rank})` : ""} — check your {noun} channel in Discord.
               </span>
             ) : state.kind === "error" ? (
               <span className="text-accent-hot">{state.message}</span>

@@ -32,12 +32,12 @@ export async function POST(req: NextRequest) {
   if (!link?.ok) {
     return fail(
       link?.reason === "expired"
-        ? "This application link has expired. Re-apply in Discord to get a new one."
-        : "This application link isn't valid. Use the link from your application channel.",
+        ? "This link has expired. Start a new one from the apply channel in Discord."
+        : "This link isn't valid. Use the link from your channel in Discord.",
       403,
     );
   }
-  const { c: channelId, u: applicantId, r: formRsn } = link.payload;
+  const { c: channelId, u: applicantId, r: formRsn, k: kind } = link.payload;
 
   const rsn = normalizeRsn(typeof body.rsn === "string" ? body.rsn : "");
   if (!rsn) return fail("Enter a valid RuneScape name first.", 400);
@@ -59,11 +59,11 @@ export async function POST(req: NextRequest) {
       `/channels/${channelId}`,
     );
     if (channel.parent_id !== APPLICATIONS_CATEGORY_ID) {
-      return fail("This application has been closed.", 410);
+      return fail("This channel has been closed.", 410);
     }
   } catch (err) {
     console.error("[rank submit] channel check", err);
-    return fail("Couldn't find your application channel. It may have been closed.", 410);
+    return fail("Couldn't find your channel. It may have been closed.", 410);
   }
 
   let player;
@@ -131,7 +131,8 @@ export async function POST(req: NextRequest) {
   ];
   const sameRsn = (a: string, b: string) =>
     a.toLowerCase().replace(/[\s_-]+/g, " ") === b.toLowerCase().replace(/[\s_-]+/g, " ");
-  if (formRsn && !sameRsn(formRsn, player.rsn)) {
+  // Rank requests' hint is just their nickname, so only applications compare.
+  if (kind !== "rank" && formRsn && !sameRsn(formRsn, player.rsn)) {
     lines.push(`⚠️ RSN differs from the application form (**${formRsn}**)`);
   }
 
@@ -195,7 +196,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("[rank submit] post", err);
-    return fail("Couldn't post to your application channel. Try again in a minute.", 502);
+    return fail("Couldn't post to your channel. Try again in a minute.", 502);
   }
 
   return NextResponse.json({ ok: true, rank: result.rank.name, total: result.total });

@@ -13,6 +13,8 @@ export interface LinkPayload {
   r: string;
   /** Expiry, epoch seconds. */
   e: number;
+  /** "rank" for a rank request; absent for an application. */
+  k?: "rank";
 }
 
 export function b64urlEncode(bytes: Uint8Array): string {
@@ -35,7 +37,8 @@ export function readLinkPayload(token: string): LinkPayload | null {
       typeof p?.c === "string" &&
       typeof p.u === "string" &&
       typeof p.r === "string" &&
-      typeof p.e === "number"
+      typeof p.e === "number" &&
+      (p.k === undefined || p.k === "rank")
     ) {
       return p as LinkPayload;
     }

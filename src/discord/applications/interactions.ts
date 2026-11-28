@@ -29,9 +29,11 @@ import {
   ARCHIVE_CATEGORY_PATTERN,
   GUILD_ID,
   QUESTIONS,
+  RANK_REQUEST_ROLE_IDS,
   SITE_URL,
   questionText,
 } from "./config";
+import { normalizeRsn } from "../../ranking/temple";
 import { signLink } from "./token";
 
 // ── Discord shapes (minimal, local — same convention as src/discord/types.ts) ─
@@ -45,6 +47,8 @@ export interface Interaction {
   channel_id?: string;
   member?: {
     user: DiscordUser;
+    /** Server nickname (members often set it to their RSN). */
+    nick?: string | null;
     roles: string[];
     /** The member's computed permissions in this channel (decimal string). */
     permissions: string;
@@ -124,10 +128,14 @@ const APPLICANT_ALLOW =
   Perm.EMBED_LINKS |
   Perm.ADD_REACTIONS;
 
+/** What Tickets v2 granted staff roles in its channels (view, send, manage messages…). */
+const STAFF_ALLOW = BigInt("70508331129920");
+
 const GOLD = 0xc9a34e;
 
 const ID = {
   start: "apply:start",
+  rank: "rank:start",
   submit: "apply:submit",
   close: "apply:close:", // + applicant id
   closeConfirm: "apply:close-confirm:", // + applicant id
@@ -162,6 +170,7 @@ export async function handleInteraction(i: Interaction): Promise<Handled> {
   const id = i.data?.custom_id ?? "";
   if (i.type === InteractionType.COMPONENT) {
     if (id === ID.start) return startApplication(i);
+    if (id === ID.rank) return startRankRequest(i);
     // The ids carry the applicant id (unused now; kept so posted buttons match).
     if (id.startsWith(ID.closeConfirm)) return confirmClose(i);
     if (id.startsWith(ID.close)) return askToClose(i);
@@ -172,13 +181,37 @@ export async function handleInteraction(i: Interaction): Promise<Handled> {
   return ephemeral("That button isn't recognised any more.");
 }
 
-// ── Apply ────────────────────────────────────────────────────────────────────
+// ── Requests: applications + rank requests ──────────────────────────────────
+//
+// Both open a private channel under the applications category with the same
+// permissions, ping and calculator link; an application also carries the
+// form answers. The channel topic records the kind and the member.
+
+type Kind = "application" | "rank";
+
+const KIND = {
+  application: {
+    channel: "application",
+    topic: "Application from <@",
+    noun: "application",
+    ping: "New application from",
+    /** null = ping (and rely on) the roles the category grants View Channel. */
+    roles: null,
+  },
+  rank: {
+    channel: "rank",
+    topic: "Rank request from <@",
+    noun: "rank request",
+    ping: "New rank request from",
+    roles: RANK_REQUEST_ROLE_IDS,
+  },
+} as const;
 
 async function startApplication(i: Interaction): Promise<Handled> {
   // Best-effort early check so people don't fill the form for nothing; the
   // submit path checks again (authoritatively) before creating anything.
   try {
-    const existing = openApplicationFor(await guildChannels(), i.member!.user.id);
+    const existing = openRequestFor(await guildChannels(), i.member!.user.id, "application");
     if (existing) {
       return ephemeral(`You already have an open application: <#${existing.id}>`);
     }
@@ -214,92 +247,14 @@ async function startApplication(i: Interaction): Promise<Handled> {
 function submitApplication(i: Interaction): Handled {
   const user = i.member!.user;
   const answers = modalValues(i.data?.components ?? []);
-
   return {
     response: { type: Response.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } },
-    background: async () => {
-      try {
-        const channels = await guildChannels();
-        const existing = openApplicationFor(channels, user.id);
-        if (existing) {
-          await editOriginal(i, {
-            content: `You already have an open application: <#${existing.id}>`,
-          });
-          return;
-        }
-        const category = channels.find((c) => c.id === APPLICATIONS_CATEGORY_ID);
-        if (!category) throw new Error("applications category not found");
-
-        const categoryOverwrites = category.permission_overwrites ?? [];
-        const pingRoles = categoryOverwrites
-          .filter(
-            (o) =>
-              o.type === 0 &&
-              o.id !== GUILD_ID &&
-              (BigInt(o.allow) & Perm.VIEW_CHANNEL) !== BigInt(0),
-          )
-          .map((o) => o.id);
-
-        const rsn = (answers.rsn ?? "").trim();
-        const channel = await discordFetch<Channel>(`/guilds/${GUILD_ID}/channels`, {
-          body: {
-            name: `application-${user.username}`,
-            type: 0,
-            parent_id: APPLICATIONS_CATEGORY_ID,
-            topic: `${TOPIC_PREFIX}${user.id}>${rsn ? ` (RSN: ${rsn})` : ""}`,
-            permission_overwrites: [
-              ...categoryOverwrites.filter((o) => o.id !== user.id),
-              {
-                id: user.id,
-                type: 1,
-                allow: APPLICANT_ALLOW.toString(),
-                deny: "0",
-              },
-            ],
-          },
-        });
-
-        const token = await signLink({ c: channel.id, u: user.id, r: rsn });
-        const url = `${SITE_URL}/rank-calculator?app=${encodeURIComponent(token)}`;
-
-        // Long answers can exceed one message's 6000-char embed budget, so
-        // this may be several messages: ping on the first, buttons on the last.
-        const chunks = chunkEmbeds([
-          ...answerEmbeds(answers, user.global_name || user.username),
-          {
-                title: "Next step: rank calculator",
-                color: GOLD,
-                description:
-                  `<@${user.id}>, open the rank calculator below. Check your stats ` +
-                  "pulled through, tick anything it can't verify (CA tier, pets, etc.), " +
-                  "then press **Send to my application**. Your result is posted here " +
-                  "for staff to review — be ready to show screenshots of anything you ticked.",
-          },
-        ]);
-        for (const [n, embeds] of chunks.entries()) {
-          const first = n === 0;
-          const last = n === chunks.length - 1;
-          await discordFetch(`/channels/${channel.id}/messages`, {
-            body: {
-              ...(first
-                ? {
-                    content: `${pingRoles.map((r) => `<@&${r}>`).join(" ")} New application from <@${user.id}>`.trim(),
-                    allowed_mentions: { roles: pingRoles, users: [user.id] },
-                  }
-                : { allowed_mentions: { parse: [] } }),
-              embeds,
-              ...(last ? { components: applicationButtons(url, user.id) } : {}),
-            },
-          });
-        }
-
-        await editOriginal(i, {
-          content: `Your application is open: <#${channel.id}> — head there for the next step.`,
-        });
-      } catch (err) {
-        console.error("[applications] create failed", err);
-        // Hand their answers back so a failure doesn't cost them the typing.
-        try {
+    background: () =>
+      openRequest(i, "application", {
+        rsn: (answers.rsn ?? "").trim(),
+        embeds: answerEmbeds(answers, user.global_name || user.username),
+        onFailure: async () => {
+          // Hand their answers back so a failure doesn't cost them the typing.
           const [firstChunk, ...rest] = chunkEmbeds(answerEmbeds(answers));
           await editOriginal(i, {
             content:
@@ -313,12 +268,142 @@ function submitApplication(i: Interaction): Handled {
               body: { flags: EPHEMERAL, embeds, allowed_mentions: { parse: [] } },
             });
           }
-        } catch (e) {
-          console.error("[applications] report failed", e);
-        }
-      }
-    },
+        },
+      }),
   };
+}
+
+/** Existing members asking to be re-ranked: no questions, straight to a channel. */
+function startRankRequest(i: Interaction): Handled {
+  const member = i.member!;
+  return {
+    response: { type: Response.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } },
+    background: () =>
+      openRequest(i, "rank", {
+        // Server nicknames are usually the RSN; it's only a pre-fill hint.
+        rsn: normalizeRsn(member.nick ?? member.user.global_name ?? "") ?? "",
+        embeds: [
+          {
+            title: "Rank request",
+            color: GOLD,
+            author: { name: member.user.global_name || member.user.username },
+          },
+        ],
+        onFailure: () =>
+          editOriginal(i, {
+            content:
+              "Sorry, something went wrong opening your rank request. Please try " +
+              "again in a minute, or message a staff member.",
+          }),
+      }),
+  };
+}
+
+/**
+ * Creates the private channel (copying the applications category's
+ * permissions + the member), pings the roles the category grants View
+ * Channel, posts `embeds` + the calculator step + buttons, and reports back on
+ * the deferred ephemeral response.
+ */
+async function openRequest(
+  i: Interaction,
+  kind: Kind,
+  opts: { rsn: string; embeds: Embed[]; onFailure: () => Promise<unknown> },
+) {
+  const user = i.member!.user;
+  const k = KIND[kind];
+  try {
+    const channels = await guildChannels();
+    const existing = openRequestFor(channels, user.id, kind);
+    if (existing) {
+      await editOriginal(i, { content: `You already have an open ${k.noun}: <#${existing.id}>` });
+      return;
+    }
+    const category = channels.find((c) => c.id === APPLICATIONS_CATEGORY_ID);
+    if (!category) throw new Error("applications category not found");
+
+    // Kinds with their own roles (rank requests) add them on top of the
+    // category's permissions and ping only them.
+    const extraRoles: readonly string[] = k.roles ?? [];
+    const categoryOverwrites = [
+      ...(category.permission_overwrites ?? []).filter((o) => !extraRoles.includes(o.id)),
+      ...extraRoles.map((id) => ({
+        id,
+        type: 0 as const,
+        allow: STAFF_ALLOW.toString(),
+        deny: "0",
+      })),
+    ];
+    const pingRoles = k.roles
+      ? [...k.roles]
+      : categoryOverwrites
+          .filter(
+            (o) =>
+              o.type === 0 &&
+              o.id !== GUILD_ID &&
+              (BigInt(o.allow) & Perm.VIEW_CHANNEL) !== BigInt(0),
+          )
+          .map((o) => o.id);
+
+    const channel = await discordFetch<Channel>(`/guilds/${GUILD_ID}/channels`, {
+      body: {
+        name: `${k.channel}-${user.username}`,
+        type: 0,
+        parent_id: APPLICATIONS_CATEGORY_ID,
+        topic: `${k.topic}${user.id}>${opts.rsn ? ` (RSN: ${opts.rsn})` : ""}`,
+        permission_overwrites: [
+          ...categoryOverwrites.filter((o) => o.id !== user.id),
+          { id: user.id, type: 1, allow: APPLICANT_ALLOW.toString(), deny: "0" },
+        ],
+      },
+    });
+
+    const token = await signLink({
+      c: channel.id,
+      u: user.id,
+      r: opts.rsn,
+      ...(kind === "rank" ? { k: "rank" as const } : {}),
+    });
+    const url = `${SITE_URL}/rank-calculator?app=${encodeURIComponent(token)}`;
+
+    // Long answers can exceed one message's 6000-char embed budget, so this
+    // may be several messages: ping on the first, buttons on the last.
+    const chunks = chunkEmbeds([
+      ...opts.embeds,
+      {
+        title: kind === "rank" ? "Use the rank calculator" : "Next step: rank calculator",
+        color: GOLD,
+        description:
+          `<@${user.id}>, open the rank calculator below. Check your stats pulled ` +
+          "through, tick anything it can't verify (CA tier, pets, etc.), then press " +
+          `**Send to my ${k.noun}**. Your result is posted here for staff to ` +
+          "review — be ready to show screenshots of anything you ticked.",
+      },
+    ]);
+    for (const [n, embeds] of chunks.entries()) {
+      const first = n === 0;
+      const last = n === chunks.length - 1;
+      await discordFetch(`/channels/${channel.id}/messages`, {
+        body: {
+          ...(first
+            ? {
+                content: `${pingRoles.map((r) => `<@&${r}>`).join(" ")} ${k.ping} <@${user.id}>`.trim(),
+                allowed_mentions: { roles: pingRoles, users: [user.id] },
+              }
+            : { allowed_mentions: { parse: [] } }),
+          embeds,
+          ...(last ? { components: requestButtons(url, user.id) } : {}),
+        },
+      });
+    }
+
+    await editOriginal(i, {
+      content: `Your ${k.noun} is open: <#${channel.id}> — head there for the next step.`,
+    });
+  } catch (err) {
+    console.error(`[applications] create ${kind} failed`, err);
+    await opts.onFailure().catch((e) => console.error("[applications] report failed", e));
+  }
 }
 
 // ── Close ────────────────────────────────────────────────────────────────────
@@ -327,7 +412,7 @@ const NOT_STAFF = "Only the applications team can do that.";
 
 async function askToClose(i: Interaction): Promise<Handled> {
   if (!isStaff(i, await channelOf(i))) return ephemeral(NOT_STAFF);
-  return ephemeral("Close this application? It'll be moved to the archive and the applicant will lose access.", {
+  return ephemeral("Close this channel? It'll be moved to the archive and the member will lose access.", {
     components: [
       {
         type: 1,
@@ -364,7 +449,7 @@ async function closeInBackground(i: Interaction, { publicResponse }: { publicRes
       method: "PATCH",
       body: { parent_id: archive.id, lock_permissions: true },
     });
-    const notice = `Application closed by <@${i.member!.user.id}> and moved to **${archive.name}**.`;
+    const notice = `Closed by <@${i.member!.user.id}> and moved to **${archive.name}**.`;
     if (publicResponse) {
       await editOriginal(i, { content: notice });
     } else {
@@ -494,9 +579,9 @@ function isStaff(i: Interaction, channel: Channel): boolean {
 
 const channelOf = (i: Interaction) => discordFetch<Channel>(`/channels/${i.channel_id}`);
 
-/** Applicant id from our channel topic (null for older Tickets v2 channels). */
+/** Member id from our channel topic (null for older Tickets v2 channels). */
 function applicantOf(channel: Channel): string | null {
-  return channel.topic?.match(/^Application from <@([^>]+)>/)?.[1] ?? null;
+  return channel.topic?.match(/^(?:Application|Rank request) from <@([^>]+)>/)?.[1] ?? null;
 }
 
 /**
@@ -531,21 +616,22 @@ async function archiveCategory(channels: Channel[]): Promise<Channel> {
 
 const guildChannels = () => discordFetch<Channel[]>(`/guilds/${GUILD_ID}/channels`);
 
-const TOPIC_PREFIX = "Application from <@";
-
 /**
- * The user's open application, if any: a channel in the category whose topic
- * names them as applicant (ours), or — for older Tickets v2 channels with no
- * such topic — one with a member overwrite for them. Staff adding someone else
- * to one of our channels doesn't make it theirs.
+ * The member's open request of this kind, if any: a channel in the category
+ * whose topic names them. Older Tickets v2 application channels have no such
+ * topic, so for applications a member overwrite counts too. Staff adding
+ * someone to a channel doesn't make it theirs.
  */
-function openApplicationFor(channels: Channel[], userId: string): Channel | undefined {
+function openRequestFor(channels: Channel[], userId: string, kind: Kind): Channel | undefined {
+  const ours = (c: Channel) =>
+    Object.values(KIND).some((k) => c.topic?.startsWith(k.topic));
   return channels.find((c) => {
     if (c.parent_id !== APPLICATIONS_CATEGORY_ID) return false;
-    if (c.topic?.startsWith(TOPIC_PREFIX)) {
-      return c.topic.startsWith(`${TOPIC_PREFIX}${userId}>`);
-    }
-    return c.permission_overwrites?.some((o) => o.type === 1 && o.id === userId);
+    if (ours(c)) return c.topic!.startsWith(`${KIND[kind].topic}${userId}>`);
+    return (
+      kind === "application" &&
+      c.permission_overwrites?.some((o) => o.type === 1 && o.id === userId)
+    );
   });
 }
 
@@ -636,7 +722,7 @@ export function chunkEmbeds(embeds: Embed[], budget = 6000, maxPerMessage = 10):
   return out;
 }
 
-function applicationButtons(url: string, applicantId: string) {
+function requestButtons(url: string, applicantId: string) {
   return [
     {
       type: 1,
@@ -645,7 +731,7 @@ function applicationButtons(url: string, applicantId: string) {
         {
           type: 2,
           style: 4,
-          label: "Close application",
+          label: "Close",
           custom_id: `${ID.close}${applicantId}`,
         },
       ],
@@ -655,7 +741,7 @@ function applicationButtons(url: string, applicantId: string) {
 
 // ── Panel ────────────────────────────────────────────────────────────────────
 
-/** The public "Apply" panel message (posted/edited via the applications route). */
+/** The public apply-channel panel (posted/edited via the applications route). */
 export function panelMessage() {
   return {
     embeds: [
@@ -665,8 +751,9 @@ export function panelMessage() {
         description:
           "Interested in joining? Press **Apply to Prestige** and answer a few quick " +
           "questions. We'll open a private channel for you and the applications team, " +
-          "where you'll use our rank calculator to show where you'd start.\n\n" +
-          "Requirements can be found here: <#1257031301429592107>",
+          "where you'll use our rank calculator to show where you'd start.\n" +
+          "Requirements can be found here: <#1257031301429592107>\n\n" +
+          "Already in the clan and eligible for a new rank? Press **Request rank**.",
       },
     ],
     components: [
@@ -679,6 +766,14 @@ export function panelMessage() {
             label: "Apply to Prestige",
             emoji: { name: "📩" },
             custom_id: ID.start,
+          },
+          {
+            type: 2,
+            style: 3,
+            label: "Request rank",
+            // The server's Imp clan icon (what Tickets v2's button used).
+            emoji: { id: "1395455832598253610", name: "Clan_icon__Imp" },
+            custom_id: ID.rank,
           },
         ],
       },
