@@ -23,6 +23,11 @@ export interface PointSourceDef {
 export interface CategoryDef {
   key: string;
   name: string;
+  /**
+   * Optional display sub-headings, in order. When present, every achievement
+   * in the category names one via `section`. Display-only: scoring ignores it.
+   */
+  sections?: { key: string; name: string }[];
 }
 
 export type Verification =
@@ -54,6 +59,8 @@ export interface AchievementDef {
   key: string;
   name: string;
   category: string;
+  /** Sub-heading within the category (one of its `sections`). Display-only. */
+  section?: string;
   points: number;
   description?: string;
   enabled?: boolean;

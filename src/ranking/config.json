@@ -1,7 +1,7 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 9,
+  "config_version": 10,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
@@ -97,11 +97,33 @@
     },
     {
       "key": "prestigious_items",
-      "name": "Prestigious Items"
-    },
-    {
-      "key": "miscellaneous",
-      "name": "Miscellaneous"
+      "name": "Prestigious Items",
+      "sections": [
+        {
+          "key": "melee_gear",
+          "name": "Melee Gear"
+        },
+        {
+          "key": "ranged_gear",
+          "name": "Ranged Gear"
+        },
+        {
+          "key": "magic_gear",
+          "name": "Magic Gear"
+        },
+        {
+          "key": "special_attack_weapons",
+          "name": "Special Attack Weapons"
+        },
+        {
+          "key": "defence_reducing_weapons",
+          "name": "Defence Reducing Weapons"
+        },
+        {
+          "key": "misc",
+          "name": "Misc"
+        }
+      ]
     }
   ],
   "achievements": [
@@ -358,38 +380,6 @@
       }
     },
     {
-      "key": "blessed_quiver",
-      "name": "Blessed Quiver",
-      "category": "prestige_pvm",
-      "points": 200,
-      "icon_url": "https://oldschool.runescape.wiki/images/Blessed_Dizana%27s_quiver.png",
-      "verification": {
-        "type": "manual"
-      }
-    },
-    {
-      "key": "dizanas_quiver",
-      "name": "Dizana's Quiver",
-      "category": "prestige_pvm",
-      "points": 200,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 28947,
-        "temple_category": "fortis_colosseum"
-      }
-    },
-    {
-      "key": "infernal_cape",
-      "name": "Infernal Cape",
-      "category": "prestige_pvm",
-      "points": 400,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 21295,
-        "temple_category": "the_inferno"
-      }
-    },
-    {
       "key": "blood_torva",
       "name": "Blood Torva Unlock",
       "category": "prestige_pvm",
@@ -412,20 +402,10 @@
       }
     },
     {
-      "key": "horn_of_bran",
-      "name": "Horn of Bran",
-      "category": "prestigious_items",
-      "points": 50,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 34679,
-        "temple_category": "the_fractured_archive"
-      }
-    },
-    {
       "key": "osmumtens_fang",
       "name": "Osmumten's Fang",
       "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 50,
       "verification": {
         "type": "collection_item",
@@ -434,20 +414,10 @@
       }
     },
     {
-      "key": "lightbearer",
-      "name": "Lightbearer",
-      "category": "prestigious_items",
-      "points": 50,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 25975,
-        "temple_category": "tombs_of_amascut"
-      }
-    },
-    {
       "key": "amulet_of_rancour",
       "name": "Amulet of Rancour",
       "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 50,
       "description": "Verified through the Araxyte fang collection log slot.",
       "icon_item_id": 29801,
@@ -461,6 +431,7 @@
       "key": "hydra_leather",
       "name": "Hydra Leather",
       "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 50,
       "verification": {
         "type": "collection_item",
@@ -469,120 +440,72 @@
       }
     },
     {
-      "key": "dragon_hunter_lance",
-      "name": "Dragon Hunter Lance",
+      "key": "torva_platebody",
+      "name": "Torva Platebody",
       "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 50,
-      "description": "Verified through the Hydra's claw collection log slot.",
-      "icon_item_id": 22978,
+      "icon_item_id": 26384,
       "verification": {
         "type": "collection_item",
-        "item_id": 22966,
-        "temple_category": "alchemical_hydra"
-      }
-    },
-    {
-      "key": "zamorak_godsword",
-      "name": "Zamorak Godsword",
-      "category": "prestigious_items",
-      "points": 50,
-      "description": "Verified through the Zamorak hilt collection log slot.",
-      "icon_item_id": 11808,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 11816,
-        "temple_category": "kril_tsutsaroth"
-      }
-    },
-    {
-      "key": "toxic_blowpipe",
-      "name": "Toxic Blowpipe",
-      "category": "prestigious_items",
-      "points": 50,
-      "description": "Verified through the Tanzanite fang collection log slot.",
-      "icon_item_id": 12924,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 12922,
-        "temple_category": "zulrah"
-      }
-    },
-    {
-      "key": "venator_bow",
-      "name": "Venator Bow",
-      "category": "prestigious_items",
-      "points": 50,
-      "description": "Verified through 5 Venator shards in the collection log.",
-      "icon_item_id": 27612,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 27614,
-        "temple_category": "phantom_muspah",
-        "min_count": 5
-      }
-    },
-    {
-      "key": "arcane_prayer_scroll",
-      "name": "Arcane Prayer Scroll (Augury)",
-      "category": "prestigious_items",
-      "points": 50,
-      "description": "Unlocks Augury.",
-      "verification": {
-        "type": "collection_item",
-        "item_id": 21079,
-        "temple_category": "chambers_of_xeric"
-      }
-    },
-    {
-      "key": "dexterous_prayer_scroll",
-      "name": "Dexterous Prayer Scroll (Rigour)",
-      "category": "prestigious_items",
-      "points": 50,
-      "description": "Unlocks Rigour.",
-      "verification": {
-        "type": "collection_item",
-        "item_id": 21034,
-        "temple_category": "chambers_of_xeric"
-      }
-    },
-    {
-      "key": "bandos_godsword",
-      "name": "Bandos Godsword",
-      "category": "prestigious_items",
-      "points": 75,
-      "description": "Verified through the Bandos Hilt collection log slot.",
-      "verification": {
-        "type": "collection_item",
-        "item_id": 11812,
-        "temple_category": "general_graardor"
-      }
-    },
-    {
-      "key": "zaryte_vambraces",
-      "name": "Zaryte Vambraces",
-      "category": "prestigious_items",
-      "points": 75,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 26235,
+        "item_id": 26378,
         "temple_category": "nex"
       }
     },
     {
-      "key": "dragon_claws",
-      "name": "Dragon Claws",
+      "key": "torva_platelegs",
+      "name": "Torva Platelegs",
       "category": "prestigious_items",
-      "points": 75,
+      "section": "melee_gear",
+      "points": 50,
+      "icon_item_id": 26386,
       "verification": {
         "type": "collection_item",
-        "item_id": 13652,
-        "temple_category": "chambers_of_xeric"
+        "item_id": 26380,
+        "temple_category": "nex"
+      }
+    },
+    {
+      "key": "oathplate_helm",
+      "name": "Oathplate Helm",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 30750,
+        "temple_category": "yama"
+      }
+    },
+    {
+      "key": "oathplate_chest",
+      "name": "Oathplate Chest",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 30753,
+        "temple_category": "yama"
+      }
+    },
+    {
+      "key": "oathplate_legs",
+      "name": "Oathplate Legs",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 30756,
+        "temple_category": "yama"
       }
     },
     {
       "key": "avernic_defender",
       "name": "Avernic Defender",
       "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 75,
       "description": "Verified through the Avernic defender hilt collection log slot.",
       "icon_url": "https://oldschool.runescape.wiki/images/Avernic_defender.png",
@@ -593,277 +516,71 @@
       }
     },
     {
-      "key": "dragon_warhammer",
-      "name": "Dragon Warhammer",
+      "key": "inquisitors_great_helm",
+      "name": "Inquisitor's Great Helm",
       "category": "prestigious_items",
-      "points": 100,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 13576,
-        "temple_category": "miscellaneous"
-      }
-    },
-    {
-      "key": "ascension_crossbows",
-      "name": "Ascension Crossbows",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 34681,
-        "temple_category": "the_fractured_archive"
-      }
-    },
-    {
-      "key": "enhanced_crystal_seed",
-      "name": "Enhanced Crystal Weapon Seed",
-      "category": "prestigious_items",
-      "points": 150,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 25859,
-        "temple_category": "the_gauntlet"
-      }
-    },
-    {
-      "key": "imbued_heart",
-      "name": "Imbued Heart",
-      "category": "prestigious_items",
-      "points": 150,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 20724,
-        "temple_category": "slayer"
-      }
-    },
-    {
-      "key": "elder_maul",
-      "name": "Elder Maul",
-      "category": "prestigious_items",
-      "points": 200,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 21003,
-        "temple_category": "chambers_of_xeric"
-      }
-    },
-    {
-      "key": "ralos",
-      "name": "Tonalztics of Ralos",
-      "category": "prestigious_items",
-      "points": 200,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 28919,
-        "temple_category": "fortis_colosseum"
-      }
-    },
-    {
-      "key": "full_torva",
-      "name": "Full Torva Armor",
-      "category": "prestigious_items",
-      "points": 200,
-      "description": "Torva full helm, platebody and platelegs.",
-      "icon_item_id": 26384,
-      "verification": {
-        "type": "collection_item",
-        "items": [
-          {
-            "item_id": 26376,
-            "temple_category": "nex"
-          },
-          {
-            "item_id": 26378,
-            "temple_category": "nex"
-          },
-          {
-            "item_id": 26380,
-            "temple_category": "nex"
-          }
-        ]
-      }
-    },
-    {
-      "key": "full_ancestral",
-      "name": "Full Ancestral Robes",
-      "category": "prestigious_items",
-      "points": 200,
-      "description": "Ancestral hat, robe top and robe bottom.",
-      "icon_item_id": 21021,
-      "verification": {
-        "type": "collection_item",
-        "items": [
-          {
-            "item_id": 21018,
-            "temple_category": "chambers_of_xeric"
-          },
-          {
-            "item_id": 21021,
-            "temple_category": "chambers_of_xeric"
-          },
-          {
-            "item_id": 21024,
-            "temple_category": "chambers_of_xeric"
-          }
-        ]
-      }
-    },
-    {
-      "key": "full_masori",
-      "name": "Full Masori Armor",
-      "category": "prestigious_items",
-      "points": 200,
-      "description": "Masori mask, body and chaps.",
-      "icon_item_id": 27229,
-      "verification": {
-        "type": "collection_item",
-        "items": [
-          {
-            "item_id": 27226,
-            "temple_category": "tombs_of_amascut"
-          },
-          {
-            "item_id": 27229,
-            "temple_category": "tombs_of_amascut"
-          },
-          {
-            "item_id": 27232,
-            "temple_category": "tombs_of_amascut"
-          }
-        ]
-      }
-    },
-    {
-      "key": "zaryte_crossbow",
-      "name": "Zaryte Crossbow",
-      "category": "prestigious_items",
-      "points": 225,
-      "description": "Verified through the Nihil Horn collection log slot.",
-      "verification": {
-        "type": "collection_item",
-        "item_id": 26372,
-        "temple_category": "nex"
-      }
-    },
-    {
-      "key": "obligator",
-      "name": "Obligator",
-      "category": "prestigious_items",
-      "points": 250,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 34717,
-        "temple_category": "the_fractured_archive"
-      }
-    },
-    {
-      "key": "scythe",
-      "name": "Scythe of Vitur",
-      "category": "prestigious_items",
-      "points": 250,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 22486,
-        "temple_category": "theatre_of_blood"
-      }
-    },
-    {
-      "key": "tumekens_shadow",
-      "name": "Tumeken's Shadow",
-      "category": "prestigious_items",
-      "points": 250,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 27277,
-        "temple_category": "tombs_of_amascut"
-      }
-    },
-    {
-      "key": "twisted_bow",
-      "name": "Twisted Bow",
-      "category": "prestigious_items",
-      "points": 250,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 20997,
-        "temple_category": "chambers_of_xeric"
-      }
-    },
-    {
-      "key": "maggot_king_log",
-      "name": "Maggot King Completion",
-      "category": "miscellaneous",
-      "points": 50,
-      "description": "Every Maggot King slot, excluding the pet.",
-      "icon_item_id": 33634,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "maggot_king",
-        "excluded_item_ids": [
-          33642
-        ]
-      }
-    },
-    {
-      "key": "soulflame_horn",
-      "name": "Soulflame Horn",
-      "category": "miscellaneous",
-      "points": 50,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 30759,
-        "temple_category": "yama"
-      }
-    },
-    {
-      "key": "elite_void",
-      "name": "Full Elite Void",
-      "category": "miscellaneous",
-      "points": 50,
-      "icon_item_id": 13072,
-      "verification": {
-        "type": "manual"
-      }
-    },
-    {
-      "key": "ornate_rejuvenation_pool",
-      "name": "Ornate Rejuvenation Pool",
-      "category": "miscellaneous",
-      "points": 50,
-      "icon_url": "https://oldschool.runescape.wiki/images/Ornate_rejuvenation_pool_icon.png",
-      "verification": {
-        "type": "manual"
-      }
-    },
-    {
-      "key": "voidwaker",
-      "name": "Voidwaker",
-      "category": "miscellaneous",
+      "section": "melee_gear",
       "points": 75,
-      "description": "Verified through the hilt, blade and gem collection log slots.",
-      "icon_item_id": 27690,
       "verification": {
         "type": "collection_item",
-        "items": [
-          {
-            "item_id": 27681,
-            "temple_category": "callisto_and_artio"
-          },
-          {
-            "item_id": 27684,
-            "temple_category": "vetion_and_calvarion"
-          },
-          {
-            "item_id": 27687,
-            "temple_category": "venenatis_and_spindel"
-          }
-        ]
+        "item_id": 24419,
+        "temple_category": "the_nightmare"
+      }
+    },
+    {
+      "key": "inquisitors_hauberk",
+      "name": "Inquisitor's Hauberk",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 24420,
+        "temple_category": "the_nightmare"
+      }
+    },
+    {
+      "key": "inquisitors_plateskirt",
+      "name": "Inquisitor's Plateskirt",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 24421,
+        "temple_category": "the_nightmare"
+      }
+    },
+    {
+      "key": "horn_of_bran",
+      "name": "Horn of Bran",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 34679,
+        "temple_category": "the_fractured_archive"
+      }
+    },
+    {
+      "key": "torva_full_helm",
+      "name": "Torva Full Helm",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 100,
+      "icon_item_id": 26382,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 26376,
+        "temple_category": "nex"
       }
     },
     {
       "key": "ultor_ring",
       "name": "Ultor Ring",
-      "category": "miscellaneous",
+      "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 100,
       "description": "Verified through the Ultor vestige collection log slot.",
       "icon_item_id": 28307,
@@ -874,36 +591,10 @@
       }
     },
     {
-      "key": "tormented_synapses",
-      "name": "3 Tormented Synapses",
-      "category": "miscellaneous",
-      "points": 100,
-      "verification": {
-        "type": "collection_item",
-        "item_id": 29580,
-        "temple_category": "tormented_demons",
-        "min_count": 3
-      }
-    },
-    {
-      "key": "doom_drops",
-      "name": "All Doom of Mokhaiotl Drops",
-      "category": "miscellaneous",
-      "points": 125,
-      "description": "Every Doom of Mokhaiotl collection log slot, excluding the pet.",
-      "icon_item_id": 31115,
-      "verification": {
-        "type": "green_log",
-        "temple_category": "doom_of_mokhaiotl",
-        "excluded_item_ids": [
-          31130
-        ]
-      }
-    },
-    {
       "key": "soulreaper_axe",
       "name": "Soulreaper Axe",
-      "category": "miscellaneous",
+      "category": "prestigious_items",
+      "section": "melee_gear",
       "points": 150,
       "description": "Verified through the four axe-piece collection log slots.",
       "icon_item_id": 28338,
@@ -930,53 +621,512 @@
       }
     },
     {
-      "key": "oathplate_armour",
-      "name": "Full Oathplate Armor",
-      "category": "miscellaneous",
+      "key": "scythe",
+      "name": "Scythe of Vitur",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22486,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
+      "key": "obligator",
+      "name": "Obligator",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 34717,
+        "temple_category": "the_fractured_archive"
+      }
+    },
+    {
+      "key": "infernal_cape",
+      "name": "Infernal Cape",
+      "category": "prestigious_items",
+      "section": "melee_gear",
+      "points": 400,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21295,
+        "temple_category": "the_inferno"
+      }
+    },
+    {
+      "key": "elder_venator_fang",
+      "name": "Elder Venator Fang",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 33634,
+        "temple_category": "maggot_king"
+      }
+    },
+    {
+      "key": "toxic_blowpipe",
+      "name": "Toxic Blowpipe",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 50,
+      "description": "Verified through the Tanzanite fang collection log slot.",
+      "icon_item_id": 12924,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 12922,
+        "temple_category": "zulrah"
+      }
+    },
+    {
+      "key": "venator_bow",
+      "name": "Venator Bow",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 50,
+      "description": "Verified through 5 Venator shards in the collection log.",
+      "icon_item_id": 27612,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27614,
+        "temple_category": "phantom_muspah",
+        "min_count": 5
+      }
+    },
+    {
+      "key": "dexterous_prayer_scroll",
+      "name": "Dexterous Prayer Scroll (Rigour)",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 50,
+      "description": "Unlocks Rigour.",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21034,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "zaryte_vambraces",
+      "name": "Zaryte Vambraces",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 26235,
+        "temple_category": "nex"
+      }
+    },
+    {
+      "key": "masori_mask",
+      "name": "Masori Mask",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27226,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "masori_body",
+      "name": "Masori Body",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27229,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "masori_chaps",
+      "name": "Masori Chaps",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27232,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "ascension_crossbows",
+      "name": "Ascension Crossbows",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 34681,
+        "temple_category": "the_fractured_archive"
+      }
+    },
+    {
+      "key": "enhanced_crystal_seed",
+      "name": "Enhanced Crystal Weapon Seed",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
       "points": 150,
-      "description": "Oathplate helm, chest and legs.",
-      "icon_item_id": 30753,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25859,
+        "temple_category": "the_gauntlet"
+      }
+    },
+    {
+      "key": "dizanas_quiver",
+      "name": "Dizana's Quiver",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 28947,
+        "temple_category": "fortis_colosseum"
+      }
+    },
+    {
+      "key": "blessed_quiver",
+      "name": "Blessed Quiver",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 200,
+      "icon_url": "https://oldschool.runescape.wiki/images/Blessed_Dizana%27s_quiver.png",
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "twisted_bow",
+      "name": "Twisted Bow",
+      "category": "prestigious_items",
+      "section": "ranged_gear",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 20997,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "eye_of_ayak",
+      "name": "Eye of Ayak",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 40,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 31115,
+        "temple_category": "doom_of_mokhaiotl"
+      }
+    },
+    {
+      "key": "confliction_gauntlets",
+      "name": "Confliction Gauntlets",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 40,
+      "description": "Verified through the Mokhaiotl cloth collection log slot.",
+      "icon_item_id": 31106,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 31109,
+        "temple_category": "doom_of_mokhaiotl"
+      }
+    },
+    {
+      "key": "arcane_prayer_scroll",
+      "name": "Arcane Prayer Scroll (Augury)",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 50,
+      "description": "Unlocks Augury.",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21079,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "ancestral_hat",
+      "name": "Ancestral Hat",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21018,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "ancestral_robe_top",
+      "name": "Ancestral Robe Top",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21021,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "ancestral_robe_bottom",
+      "name": "Ancestral Robe Bottom",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21024,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "imbued_heart",
+      "name": "Imbued Heart",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 150,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 20724,
+        "temple_category": "slayer"
+      }
+    },
+    {
+      "key": "tumekens_shadow",
+      "name": "Tumeken's Shadow",
+      "category": "prestigious_items",
+      "section": "magic_gear",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27277,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "crimson_kisten",
+      "name": "Crimson Kisten",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 33631,
+        "temple_category": "maggot_king"
+      }
+    },
+    {
+      "key": "zamorak_godsword",
+      "name": "Zamorak Godsword",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 50,
+      "description": "Verified through the Zamorak hilt collection log slot.",
+      "icon_item_id": 11808,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 11816,
+        "temple_category": "kril_tsutsaroth"
+      }
+    },
+    {
+      "key": "soulflame_horn",
+      "name": "Soulflame Horn",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 30759,
+        "temple_category": "yama"
+      }
+    },
+    {
+      "key": "dragon_claws",
+      "name": "Dragon Claws",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 13652,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "voidwaker",
+      "name": "Voidwaker",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 75,
+      "description": "Verified through the hilt, blade and gem collection log slots.",
+      "icon_item_id": 27690,
       "verification": {
         "type": "collection_item",
         "items": [
           {
-            "item_id": 30750,
-            "temple_category": "yama"
+            "item_id": 27681,
+            "temple_category": "callisto_and_artio"
           },
           {
-            "item_id": 30753,
-            "temple_category": "yama"
+            "item_id": 27684,
+            "temple_category": "vetion_and_calvarion"
           },
           {
-            "item_id": 30756,
-            "temple_category": "yama"
+            "item_id": 27687,
+            "temple_category": "venenatis_and_spindel"
           }
         ]
       }
     },
     {
-      "key": "inquisitors_armour",
-      "name": "Full Inquisitor's Armor",
-      "category": "miscellaneous",
-      "points": 200,
-      "description": "Inquisitor's great helm, hauberk and plateskirt.",
-      "icon_item_id": 24420,
+      "key": "zaryte_crossbow",
+      "name": "Zaryte Crossbow",
+      "category": "prestigious_items",
+      "section": "special_attack_weapons",
+      "points": 225,
+      "description": "Verified through the Nihil Horn collection log slot.",
+      "icon_item_id": 26374,
       "verification": {
         "type": "collection_item",
-        "items": [
-          {
-            "item_id": 24419,
-            "temple_category": "the_nightmare"
-          },
-          {
-            "item_id": 24420,
-            "temple_category": "the_nightmare"
-          },
-          {
-            "item_id": 24421,
-            "temple_category": "the_nightmare"
-          }
-        ]
+        "item_id": 26372,
+        "temple_category": "nex"
+      }
+    },
+    {
+      "key": "bandos_godsword",
+      "name": "Bandos Godsword",
+      "category": "prestigious_items",
+      "section": "defence_reducing_weapons",
+      "points": 75,
+      "description": "Verified through the Bandos Hilt collection log slot.",
+      "icon_item_id": 11804,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 11812,
+        "temple_category": "general_graardor"
+      }
+    },
+    {
+      "key": "dragon_warhammer",
+      "name": "Dragon Warhammer",
+      "category": "prestigious_items",
+      "section": "defence_reducing_weapons",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 13576,
+        "temple_category": "miscellaneous"
+      }
+    },
+    {
+      "key": "elder_maul",
+      "name": "Elder Maul",
+      "category": "prestigious_items",
+      "section": "defence_reducing_weapons",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21003,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "ralos",
+      "name": "Tonalztics of Ralos",
+      "category": "prestigious_items",
+      "section": "defence_reducing_weapons",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 28919,
+        "temple_category": "fortis_colosseum"
+      }
+    },
+    {
+      "key": "lightbearer",
+      "name": "Lightbearer",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25975,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "dragon_hunter_lance",
+      "name": "Dragon Hunter Lance",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 50,
+      "description": "Verified through the Hydra's claw collection log slot.",
+      "icon_item_id": 22978,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22966,
+        "temple_category": "alchemical_hydra"
+      }
+    },
+    {
+      "key": "elite_void",
+      "name": "Full Elite Void",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 50,
+      "icon_item_id": 13072,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "ornate_rejuvenation_pool",
+      "name": "Ornate Rejuvenation Pool",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 50,
+      "icon_url": "https://oldschool.runescape.wiki/images/Ornate_rejuvenation_pool_icon.png",
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "avernic_treads",
+      "name": "Avernic Treads",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 31088,
+        "temple_category": "doom_of_mokhaiotl"
+      }
+    },
+    {
+      "key": "tormented_synapses",
+      "name": "2 Tormented Synapses",
+      "category": "prestigious_items",
+      "section": "misc",
+      "points": 75,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 29580,
+        "temple_category": "tormented_demons",
+        "min_count": 2
       }
     }
   ],

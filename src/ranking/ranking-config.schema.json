@@ -131,6 +131,27 @@
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "sections": {
+            "type": "array",
+            "description": "Optional display sub-headings, in order. When present, every achievement in this category must set `section` to one of these keys. Display-only; scoring ignores it.",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "name"
+              ],
+              "properties": {
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": true
+            }
           }
         },
         "additionalProperties": true
@@ -157,6 +178,10 @@
           },
           "category": {
             "$ref": "#/$defs/key"
+          },
+          "section": {
+            "$ref": "#/$defs/key",
+            "description": "Sub-heading within the category (a key from its `sections`). Display-only."
           },
           "points": {
             "type": "integer",

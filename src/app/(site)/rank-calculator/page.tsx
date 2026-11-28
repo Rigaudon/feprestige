@@ -22,17 +22,6 @@ export default function RankCalculatorPage() {
         subtitle="Enter your RSN to pull your TempleOSRS stats and collection log, then tick off anything it can't see to find out where you'd start."
       />
       <div className="mx-auto max-w-6xl px-6 py-12 lg:px-10">
-        <div
-          role="note"
-          className="mb-8 rounded-xl border border-accent-hot/50 bg-accent-hot/10 px-5 py-4 text-sm text-fg-muted"
-        >
-          <span className="font-display font-semibold uppercase tracking-wide text-accent-hot">
-            Work in progress
-          </span>{" "}
-          — the new ranking system isn&apos;t final. Ranks, point values and
-          achievements may change, and results here are estimates only, not your
-          official clan rank.
-        </div>
         {/* Suspense lets the page prerender; RankCalculator reads ?rsn=. */}
         <Suspense>
           <RankCalculator />

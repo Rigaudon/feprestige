@@ -126,10 +126,29 @@ export function validateConfig(config: RankingConfig): RankingConfig {
   dupes(config.categories.map((c) => c.key)).forEach((k) =>
     fail(`Duplicate category key "${k}"`),
   );
+  const sectionsOf = new Map(
+    config.categories.map((c) => [
+      c.key,
+      new Set((c.sections ?? []).map((s) => s.key)),
+    ]),
+  );
+  for (const c of config.categories) {
+    dupes((c.sections ?? []).map((s) => s.key)).forEach((k) =>
+      fail(`Category ${c.key}: duplicate section key "${k}"`),
+    );
+  }
   const groupTiers = new Map<string, number[]>();
   for (const a of config.achievements) {
     if (!categoryKeys.has(a.category)) {
       fail(`Achievement ${a.key}: unknown category "${a.category}"`);
+    }
+    const sections = sectionsOf.get(a.category);
+    if (sections && sections.size > 0 && !sections.has(a.section ?? "")) {
+      fail(
+        `Achievement ${a.key}: needs a section of ${a.category} (${[...sections].join(", ")})`,
+      );
+    } else if (sections && sections.size === 0 && a.section !== undefined) {
+      fail(`Achievement ${a.key}: category ${a.category} has no sections`);
     }
     if (!Number.isInteger(a.points) || a.points < 0) {
       fail(`Achievement ${a.key}: points must be a whole number >= 0`);

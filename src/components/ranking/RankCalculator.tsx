@@ -449,18 +449,33 @@ export function RankCalculator() {
                 </div>
               );
             })}
-            {rows.length > 0 ? (
-              <ul className="grid gap-x-8 sm:grid-cols-2">
-                {rows.map((a) => (
-                  <AchievementRow
-                    key={a.key}
-                    result={byKey.get(a.key)!}
-                    claimed={claimed.has(a.key)}
-                    onToggle={() => toggle(a.key)}
-                  />
-                ))}
-              </ul>
-            ) : null}
+            {(category.sections?.length
+              ? category.sections.map((s) => ({
+                  ...s,
+                  rows: rows.filter((a) => a.section === s.key),
+                }))
+              : [{ key: "", name: "", rows }]
+            ).map((s) =>
+              s.rows.length > 0 ? (
+                <div key={s.key} className={s.name ? "mb-5 last:mb-0" : ""}>
+                  {s.name ? (
+                    <h4 className="mb-1 border-b border-border pb-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+                      {s.name}
+                    </h4>
+                  ) : null}
+                  <ul className="grid gap-x-8 sm:grid-cols-2">
+                    {s.rows.map((a) => (
+                      <AchievementRow
+                        key={a.key}
+                        result={byKey.get(a.key)!}
+                        claimed={claimed.has(a.key)}
+                        onToggle={() => toggle(a.key)}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ) : null,
+            )}
           </section>
         );
       })}
