@@ -1,7 +1,7 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 8,
+  "config_version": 9,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
@@ -626,6 +626,17 @@
       }
     },
     {
+      "key": "imbued_heart",
+      "name": "Imbued Heart",
+      "category": "prestigious_items",
+      "points": 150,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 20724,
+        "temple_category": "slayer"
+      }
+    },
+    {
       "key": "elder_maul",
       "name": "Elder Maul",
       "category": "prestigious_items",
@@ -990,18 +1001,6 @@
         "type": "skill",
         "skills": [
           "Strength"
-        ],
-        "min_level": 99
-      }
-    },
-    {
-      "key": "req_defence",
-      "name": "99 Defence",
-      "icon_url": "https://oldschool.runescape.wiki/images/Defence_icon.png",
-      "verification": {
-        "type": "skill",
-        "skills": [
-          "Defence"
         ],
         "min_level": 99
       }
