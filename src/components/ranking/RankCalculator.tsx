@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { rankingConfig as config } from "@/ranking/config";
 import { score, type AchievementResult } from "@/ranking/engine";
-import type { AchievementDef, PlayerData } from "@/ranking/types";
+import { requiredSlots, type AchievementDef, type PlayerData } from "@/ranking/types";
 
 const GAME_MODES: Record<number, string> = {
   0: "Main",
@@ -29,7 +29,9 @@ const fmtDate = (iso: string | null) =>
 
 const iconId = (a: AchievementDef) =>
   a.icon_item_id ??
-  (a.verification.type === "collection_item" ? a.verification.item_id : undefined);
+  (a.verification.type === "collection_item"
+    ? requiredSlots(a.verification)[0]?.item_id
+    : undefined);
 
 // Exclusive groups made only of manual achievements (e.g. CA tiers) are a
 // single choice, so they render as a dropdown instead of checkboxes.

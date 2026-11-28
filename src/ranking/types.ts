@@ -26,10 +26,23 @@ export interface CategoryDef {
 
 export type Verification =
   | { type: "manual" }
-  | { type: "collection_item"; item_id: number; temple_category: string }
+  // One slot (item_id + temple_category), or several that must ALL be obtained
+  // (`items`, possibly across categories). `min_count` = obtained at least N times.
+  | ({ type: "collection_item" } & (CollectionSlot | { items: CollectionSlot[] }))
   | { type: "green_log"; temple_category: string; excluded_item_ids?: number[] }
   | { type: "collection_milestone"; min_slots: number }
   | { type: "skill"; skills: "all" | string[]; min_level: number };
+
+export interface CollectionSlot {
+  item_id: number;
+  temple_category: string;
+  min_count?: number;
+}
+
+/** The slots a collection_item verification requires, single or list form. */
+export function requiredSlots(v: Extract<Verification, { type: "collection_item" }>): CollectionSlot[] {
+  return "items" in v ? v.items : [v];
+}
 
 export interface AchievementDef {
   key: string;
@@ -74,8 +87,8 @@ export interface PlayerData {
   /** Skill name -> level. Empty when stats are unavailable. */
   skills: Record<string, number>;
   statsAsOf: string | null;
-  /** Collection log items per Temple category, or null if not synced. */
-  clog: { categories: Record<string, number[]>; asOf: string | null } | null;
+  /** Collection log per Temple category (item id -> count obtained), or null if not synced. */
+  clog: { categories: Record<string, Record<string, number>>; asOf: string | null } | null;
   /** Why `clog` is null, when Temple told us. */
   clogError?: string;
   /** Full item list of each category a green log needs. */

@@ -219,7 +219,10 @@ verify. A what-if for the new ranking system that **feprestigebot** scores
   (lowest first, first at 0, optional `requires_any_of` achievement gate), point sources
   (`metric` × `strategy`, e.g. `linear` multiplier), categories, achievements (points, optional
   `exclusive_group`+`tier` where only the top earned tier counts, and a `verification` of
-  `manual | collection_item | green_log | collection_milestone | skill`). Designed as the
+  `manual | collection_item | green_log | collection_milestone | skill`). `collection_item` is one
+  slot (`item_id` + `temple_category`) or `items: [...]` that must all be obtained, across
+  categories if needed (e.g. Voidwaker pieces), each with optional `min_count` (Temple returns
+  per-item counts). Designed as the
   **shared contract** with the bot (mirrors its planned point_sources/ranks-as-data model;
   decimals as strings). Values were seeded from the bot's defaults — change values here, bump
   `config_version`. `config.ts` validates at module load, so a bad edit fails the build.

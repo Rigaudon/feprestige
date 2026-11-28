@@ -8,8 +8,9 @@
 // Nothing here names a specific source, achievement or rank — all of that is
 // data in config.json.
 
-import type {
-  AchievementDef,
+import {
+  requiredSlots,
+  type AchievementDef,
   MetricKey,
   PlayerData,
   PointSourceDef,
@@ -61,16 +62,22 @@ export function detect(a: AchievementDef, player: PlayerData | null): boolean | 
     case "manual":
       return null;
     case "collection_item": {
-      const items = player.clog?.categories[v.temple_category];
-      return items ? items.includes(v.item_id) : null;
+      // Every slot must be obtained (min_count times); unknown if any of the
+      // categories wasn't returned.
+      let all = true;
+      for (const slot of requiredSlots(v)) {
+        const items = player.clog?.categories[slot.temple_category];
+        if (!items) return null;
+        if ((items[slot.item_id] ?? 0) < (slot.min_count ?? 1)) all = false;
+      }
+      return all;
     }
     case "green_log": {
       const items = player.clog?.categories[v.temple_category];
       const catalog = player.catalog[v.temple_category];
       if (!items || !catalog?.length) return null;
-      const owned = new Set(items);
       const excluded = new Set(v.excluded_item_ids ?? []);
-      return catalog.every((id) => excluded.has(id) || owned.has(id));
+      return catalog.every((id) => excluded.has(id) || (items[id] ?? 0) > 0);
     }
     case "collection_milestone": {
       const slots = player.metrics.collection_log_slots;

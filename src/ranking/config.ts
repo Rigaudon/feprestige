@@ -11,7 +11,7 @@
 
 import raw from "./config.json";
 import { STRATEGIES } from "./engine";
-import { METRIC_KEYS, type RankingConfig } from "./types";
+import { METRIC_KEYS, requiredSlots, type RankingConfig } from "./types";
 
 export function validateConfig(config: RankingConfig): RankingConfig {
   const errors: string[] = [];
@@ -80,6 +80,18 @@ export function validateConfig(config: RankingConfig): RankingConfig {
     if (!known.includes(v.type)) {
       fail(`Achievement ${a.key}: unknown verification type "${v.type}"`);
     }
+    if (v.type === "collection_item") {
+      const slots = requiredSlots(v);
+      if (slots.length === 0) fail(`Achievement ${a.key}: collection_item needs at least one item`);
+      for (const s of slots) {
+        if (!Number.isInteger(s.item_id) || !s.temple_category) {
+          fail(`Achievement ${a.key}: each item needs item_id and temple_category`);
+        }
+        if (s.min_count !== undefined && !(Number.isInteger(s.min_count) && s.min_count >= 1)) {
+          fail(`Achievement ${a.key}: min_count must be a whole number >= 1`);
+        }
+      }
+    }
   }
   for (const [group, tiers] of groupTiers) {
     dupes(tiers.map(String)).forEach((t) =>
@@ -122,7 +134,9 @@ export function templeCategories(config: RankingConfig): {
   for (const a of config.achievements) {
     if (a.enabled === false) continue;
     const v = a.verification;
-    if (v.type === "collection_item") items.add(v.temple_category);
+    if (v.type === "collection_item") {
+      for (const slot of requiredSlots(v)) items.add(slot.temple_category);
+    }
     if (v.type === "green_log") {
       items.add(v.temple_category);
       greenLogs.add(v.temple_category);

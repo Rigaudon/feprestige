@@ -1,18 +1,50 @@
 {
   "$schema": "./ranking-config.schema.json",
   "schema_version": 1,
-  "config_version": 1,
+  "config_version": 2,
   "points_name": "Prestige Points",
   "points_abbr": "PP",
   "ranks": [
-    { "key": "smiley", "name": "Smiley", "min_points": 0 },
-    { "key": "bronze", "name": "Bronze", "min_points": 2500 },
-    { "key": "iron", "name": "Iron", "min_points": 3500 },
-    { "key": "steel", "name": "Steel", "min_points": 4500 },
-    { "key": "mithril", "name": "Mithril", "min_points": 6500 },
-    { "key": "adamant", "name": "Adamant", "min_points": 9000 },
-    { "key": "rune", "name": "Rune", "min_points": 12000 },
-    { "key": "dragon", "name": "Dragon", "min_points": 15000 }
+    {
+      "key": "smiley",
+      "name": "Smiley",
+      "min_points": 0
+    },
+    {
+      "key": "recruit",
+      "name": "Recruit",
+      "min_points": 2500
+    },
+    {
+      "key": "corporal",
+      "name": "Corporal",
+      "min_points": 3500
+    },
+    {
+      "key": "sergeant",
+      "name": "Sergeant",
+      "min_points": 4500
+    },
+    {
+      "key": "lieutenant",
+      "name": "Lieutenant",
+      "min_points": 6500
+    },
+    {
+      "key": "captain",
+      "name": "Captain",
+      "min_points": 9000
+    },
+    {
+      "key": "general",
+      "name": "General",
+      "min_points": 12000
+    },
+    {
+      "key": "colonel",
+      "name": "Colonel",
+      "min_points": 15000
+    }
   ],
   "point_sources": [
     {
@@ -20,56 +52,75 @@
       "name": "EHP",
       "metric": "ehp",
       "strategy": "linear",
-      "params": { "multiplier": "1.0" }
+      "params": {
+        "multiplier": "1.0"
+      }
     },
     {
       "key": "ehb",
       "name": "EHB",
       "metric": "ehb",
       "strategy": "linear",
-      "params": { "multiplier": "2.0" }
+      "params": {
+        "multiplier": "2.0"
+      }
     }
   ],
   "categories": [
-    { "key": "account_progression", "name": "Account Progression" },
-    { "key": "combat_achievements", "name": "Combat Achievements" },
-    { "key": "prestige_pvm", "name": "Prestige PvM" },
-    { "key": "prestige_cosmetics", "name": "Prestige Cosmetics" },
-    { "key": "collection_milestones", "name": "Collection Log Milestones" },
-    { "key": "green_logs", "name": "Green Logs" },
-    { "key": "prestigious_items", "name": "Prestigious Items" }
+    {
+      "key": "account_progression",
+      "name": "Account Progression"
+    },
+    {
+      "key": "collection_milestones",
+      "name": "Collection Log Milestones"
+    },
+    {
+      "key": "combat_achievements",
+      "name": "Combat Achievements"
+    },
+    {
+      "key": "green_logs",
+      "name": "Green Logs"
+    },
+    {
+      "key": "prestige_cosmetics",
+      "name": "Prestige Cosmetics"
+    },
+    {
+      "key": "prestige_pvm",
+      "name": "Prestige PvM"
+    },
+    {
+      "key": "prestigious_items",
+      "name": "Prestigious Items"
+    },
+    {
+      "key": "miscellaneous",
+      "name": "Miscellaneous"
+    }
   ],
   "achievements": [
-    {
-      "key": "fire_cape",
-      "name": "Fire Cape",
-      "category": "account_progression",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 6570, "temple_category": "the_fight_caves" }
-    },
     {
       "key": "barrows_gloves",
       "name": "Barrows Gloves",
       "category": "account_progression",
       "points": 25,
       "icon_item_id": 7462,
-      "verification": { "type": "manual" }
+      "verification": {
+        "type": "manual"
+      }
     },
     {
-      "key": "quest_cape",
-      "name": "Quest Cape",
+      "key": "fire_cape",
+      "name": "Fire Cape",
       "category": "account_progression",
-      "points": 150,
-      "icon_item_id": 9813,
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "diary_cape",
-      "name": "Diary Cape",
-      "category": "account_progression",
-      "points": 300,
-      "icon_item_id": 13069,
-      "verification": { "type": "manual" }
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 6570,
+        "temple_category": "the_fight_caves"
+      }
     },
     {
       "key": "music_cape",
@@ -77,166 +128,42 @@
       "category": "account_progression",
       "points": 100,
       "icon_item_id": 13221,
-      "verification": { "type": "manual" }
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "quest_cape",
+      "name": "Quest Cape",
+      "category": "account_progression",
+      "points": 150,
+      "icon_item_id": 9813,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "diary_cape",
+      "name": "Diary Cape",
+      "category": "account_progression",
+      "points": 300,
+      "icon_item_id": 13069,
+      "verification": {
+        "type": "manual"
+      }
     },
     {
       "key": "max_cape",
       "name": "Max Cape",
       "category": "account_progression",
-      "points": 300,
+      "points": 500,
       "description": "Reach level 99 in all skills.",
       "icon_item_id": 13280,
-      "verification": { "type": "skill", "skills": "all", "min_level": 99 }
-    },
-    {
-      "key": "ca_elite",
-      "name": "Elite",
-      "category": "combat_achievements",
-      "points": 150,
-      "exclusive_group": "combat_achievements",
-      "tier": 1,
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "ca_master",
-      "name": "Master",
-      "category": "combat_achievements",
-      "points": 400,
-      "exclusive_group": "combat_achievements",
-      "tier": 2,
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "ca_grandmaster",
-      "name": "Grandmaster",
-      "category": "combat_achievements",
-      "points": 1000,
-      "exclusive_group": "combat_achievements",
-      "tier": 3,
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "infernal_cape",
-      "name": "Infernal Cape",
-      "category": "prestige_pvm",
-      "points": 200,
-      "verification": { "type": "collection_item", "item_id": 21295, "temple_category": "the_inferno" }
-    },
-    {
-      "key": "dizanas_quiver",
-      "name": "Dizana's Quiver",
-      "category": "prestige_pvm",
-      "points": 200,
-      "verification": { "type": "collection_item", "item_id": 28947, "temple_category": "fortis_colosseum" }
-    },
-    {
-      "key": "blessed_quiver",
-      "name": "Blessed Quiver",
-      "category": "prestige_pvm",
-      "points": 50,
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "blood_torva",
-      "name": "Blood Torva Unlock",
-      "category": "prestige_pvm",
-      "points": 500,
-      "description": "Unlock Blood Torva. Torva ownership is not required.",
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "radiant",
-      "name": "Radiant Unlock",
-      "category": "prestige_pvm",
-      "points": 500,
-      "description": "Unlock the Radiant cosmetic.",
-      "verification": { "type": "manual" }
-    },
-    {
-      "key": "cursed_phalanx",
-      "name": "Cursed Phalanx",
-      "category": "prestige_cosmetics",
-      "points": 50,
-      "verification": { "type": "collection_item", "item_id": 27248, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "sanguine_dust",
-      "name": "Sanguine Dust",
-      "category": "prestige_cosmetics",
-      "points": 50,
-      "verification": { "type": "collection_item", "item_id": 25746, "temple_category": "theatre_of_blood" }
-    },
-    {
-      "key": "metamorphic_dust",
-      "name": "Metamorphic Dust",
-      "category": "prestige_cosmetics",
-      "points": 50,
-      "verification": { "type": "collection_item", "item_id": 22386, "temple_category": "chambers_of_xeric" }
-    },
-    {
-      "key": "remnant_baba",
-      "name": "Remnant of Ba-Ba",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 27378, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "remnant_akkha",
-      "name": "Remnant of Akkha",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 27377, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "remnant_kephri",
-      "name": "Remnant of Kephri",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 27379, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "remnant_zebak",
-      "name": "Remnant of Zebak",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 27380, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "ancient_remnant",
-      "name": "Ancient Remnant",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 27381, "temple_category": "tombs_of_amascut" }
-    },
-    {
-      "key": "holy_ornament_kit",
-      "name": "Holy Ornament Kit",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 25742, "temple_category": "theatre_of_blood" }
-    },
-    {
-      "key": "sanguine_ornament_kit",
-      "name": "Sanguine Ornament Kit",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 25744, "temple_category": "theatre_of_blood" }
-    },
-    {
-      "key": "twisted_ancestral_kit",
-      "name": "Twisted Ancestral Colour Kit",
-      "category": "prestige_cosmetics",
-      "points": 25,
-      "verification": { "type": "collection_item", "item_id": 24670, "temple_category": "chambers_of_xeric" }
-    },
-    {
-      "key": "collection_500",
-      "name": "500 Collection Log Slots",
-      "category": "collection_milestones",
-      "points": 50,
-      "exclusive_group": "collection_milestones",
-      "tier": 1,
-      "verification": { "type": "collection_milestone", "min_slots": 500 }
+      "verification": {
+        "type": "skill",
+        "skills": "all",
+        "min_level": 99
+      }
     },
     {
       "key": "collection_750",
@@ -245,7 +172,10 @@
       "points": 150,
       "exclusive_group": "collection_milestones",
       "tier": 2,
-      "verification": { "type": "collection_milestone", "min_slots": 750 }
+      "verification": {
+        "type": "collection_milestone",
+        "min_slots": 750
+      }
     },
     {
       "key": "collection_1000",
@@ -254,7 +184,10 @@
       "points": 300,
       "exclusive_group": "collection_milestones",
       "tier": 3,
-      "verification": { "type": "collection_milestone", "min_slots": 1000 }
+      "verification": {
+        "type": "collection_milestone",
+        "min_slots": 1000
+      }
     },
     {
       "key": "collection_1250",
@@ -263,7 +196,10 @@
       "points": 500,
       "exclusive_group": "collection_milestones",
       "tier": 4,
-      "verification": { "type": "collection_milestone", "min_slots": 1250 }
+      "verification": {
+        "type": "collection_milestone",
+        "min_slots": 1250
+      }
     },
     {
       "key": "collection_1500",
@@ -272,58 +208,57 @@
       "points": 1000,
       "exclusive_group": "collection_milestones",
       "tier": 5,
-      "verification": { "type": "collection_milestone", "min_slots": 1500 }
-    },
-    {
-      "key": "green_log_cox",
-      "name": "Chambers of Xeric Green Log",
-      "category": "green_logs",
-      "points": 200,
-      "description": "Every Chambers of Xeric slot, excluding the pet and Xeric's capes.",
-      "icon_item_id": 20997,
       "verification": {
-        "type": "green_log",
-        "temple_category": "chambers_of_xeric",
-        "excluded_item_ids": [20851, 22388, 22390, 22392, 22394, 22396]
+        "type": "collection_milestone",
+        "min_slots": 1500
       }
     },
     {
-      "key": "green_log_tob",
-      "name": "Theatre of Blood Green Log",
-      "category": "green_logs",
+      "key": "ca_elite",
+      "name": "Elite",
+      "category": "combat_achievements",
       "points": 200,
-      "description": "Every Theatre of Blood slot, excluding the pet and Sinhaza shrouds.",
-      "icon_item_id": 22486,
+      "exclusive_group": "combat_achievements",
+      "tier": 1,
       "verification": {
-        "type": "green_log",
-        "temple_category": "theatre_of_blood",
-        "excluded_item_ids": [22473, 22494, 22496, 22498, 22500, 22502]
+        "type": "manual"
       }
     },
     {
-      "key": "green_log_toa",
-      "name": "Tombs of Amascut Green Log",
-      "category": "green_logs",
-      "points": 200,
-      "description": "Every Tombs of Amascut slot, excluding the pet and Icthlarin's shrouds.",
-      "icon_item_id": 27277,
+      "key": "ca_master",
+      "name": "Master",
+      "category": "combat_achievements",
+      "points": 600,
+      "exclusive_group": "combat_achievements",
+      "tier": 2,
       "verification": {
-        "type": "green_log",
-        "temple_category": "tombs_of_amascut",
-        "excluded_item_ids": [27352, 27257, 27259, 27261, 27263, 27265]
+        "type": "manual"
       }
     },
     {
-      "key": "green_log_fractured_archive",
-      "name": "Fractured Archive Green Log",
+      "key": "ca_grandmaster",
+      "name": "Grandmaster",
+      "category": "combat_achievements",
+      "points": 1200,
+      "exclusive_group": "combat_achievements",
+      "tier": 3,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "green_log_doom",
+      "name": "Doom of Mokhaiotl Green Log",
       "category": "green_logs",
-      "points": 200,
-      "description": "Every Fractured Archive slot, excluding the pet and living records.",
-      "icon_item_id": 34717,
+      "points": 150,
+      "description": "Every Doom of Mokhaiotl slot, excluding the pet.",
+      "icon_item_id": 31115,
       "verification": {
         "type": "green_log",
-        "temple_category": "the_fractured_archive",
-        "excluded_item_ids": [34646, 34659, 34661, 34663, 34665, 34667]
+        "temple_category": "doom_of_mokhaiotl",
+        "excluded_item_ids": [
+          31130
+        ]
       }
     },
     {
@@ -336,70 +271,262 @@
       "verification": {
         "type": "green_log",
         "temple_category": "nex",
-        "excluded_item_ids": [26348]
+        "excluded_item_ids": [
+          26348
+        ]
       }
     },
     {
-      "key": "green_log_phosanis",
-      "name": "Phosani's Nightmare Green Log",
+      "key": "green_log_cox",
+      "name": "Chambers of Xeric Green Log",
       "category": "green_logs",
-      "points": 200,
-      "description": "Every Nightmare slot, excluding the pet and Jar of Dreams.",
+      "points": 250,
+      "description": "Every Chambers of Xeric slot, excluding the pet and Xeric's capes.",
+      "icon_item_id": 20997,
       "verification": {
         "type": "green_log",
-        "temple_category": "the_nightmare",
-        "excluded_item_ids": [24491, 24495]
+        "temple_category": "chambers_of_xeric",
+        "excluded_item_ids": [
+          20851,
+          22388,
+          22390,
+          22392,
+          22394,
+          22396
+        ]
       }
     },
     {
-      "key": "twisted_bow",
-      "name": "Twisted Bow",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": { "type": "collection_item", "item_id": 20997, "temple_category": "chambers_of_xeric" }
+      "key": "green_log_fractured_archive",
+      "name": "Fractured Archive Green Log",
+      "category": "green_logs",
+      "points": 250,
+      "description": "Every Fractured Archive slot, excluding the pet and living records.",
+      "icon_item_id": 34717,
+      "verification": {
+        "type": "green_log",
+        "temple_category": "the_fractured_archive",
+        "excluded_item_ids": [
+          34646,
+          34659,
+          34661,
+          34663,
+          34665,
+          34667
+        ]
+      }
     },
     {
-      "key": "scythe",
-      "name": "Scythe of Vitur",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": { "type": "collection_item", "item_id": 22486, "temple_category": "theatre_of_blood" }
+      "key": "green_log_tob",
+      "name": "Theatre of Blood Green Log",
+      "category": "green_logs",
+      "points": 250,
+      "description": "Every Theatre of Blood slot, excluding the pet and Sinhaza shrouds.",
+      "icon_item_id": 22486,
+      "verification": {
+        "type": "green_log",
+        "temple_category": "theatre_of_blood",
+        "excluded_item_ids": [
+          22473,
+          22494,
+          22496,
+          22498,
+          22500,
+          22502
+        ]
+      }
     },
     {
-      "key": "tumekens_shadow",
-      "name": "Tumeken's Shadow",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": { "type": "collection_item", "item_id": 27277, "temple_category": "tombs_of_amascut" }
+      "key": "green_log_toa",
+      "name": "Tombs of Amascut Green Log",
+      "category": "green_logs",
+      "points": 250,
+      "description": "Every Tombs of Amascut slot, excluding the pet and Icthlarin's shrouds.",
+      "icon_item_id": 27277,
+      "verification": {
+        "type": "green_log",
+        "temple_category": "tombs_of_amascut",
+        "excluded_item_ids": [
+          27352,
+          27257,
+          27259,
+          27261,
+          27263,
+          27265
+        ]
+      }
     },
     {
-      "key": "obligator",
-      "name": "Obligator",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": { "type": "collection_item", "item_id": 34717, "temple_category": "the_fractured_archive" }
+      "key": "twisted_ancestral_kit",
+      "name": "Twisted Ancestral Color Kit",
+      "category": "prestige_cosmetics",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 24670,
+        "temple_category": "chambers_of_xeric"
+      }
     },
     {
-      "key": "zaryte_crossbow",
-      "name": "Zaryte Crossbow",
-      "category": "prestigious_items",
-      "points": 100,
-      "description": "Verified through the Nihil Horn collection log slot.",
-      "verification": { "type": "collection_item", "item_id": 26372, "temple_category": "nex" }
+      "key": "ancient_remnant",
+      "name": "Ancient Remnant",
+      "category": "prestige_cosmetics",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27381,
+        "temple_category": "tombs_of_amascut"
+      }
     },
     {
-      "key": "dragon_warhammer",
-      "name": "Dragon Warhammer",
-      "category": "prestigious_items",
-      "points": 100,
-      "verification": { "type": "collection_item", "item_id": 13576, "temple_category": "miscellaneous" }
+      "key": "remnant_baba",
+      "name": "Remnant of Ba-Ba",
+      "category": "prestige_cosmetics",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27378,
+        "temple_category": "tombs_of_amascut"
+      }
     },
     {
-      "key": "elder_maul",
-      "name": "Elder Maul",
-      "category": "prestigious_items",
-      "points": 150,
-      "verification": { "type": "collection_item", "item_id": 21003, "temple_category": "chambers_of_xeric" }
+      "key": "remnant_zebak",
+      "name": "Remnant of Zebak",
+      "category": "prestige_cosmetics",
+      "points": 25,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27380,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "remnant_akkha",
+      "name": "Remnant of Akkha",
+      "category": "prestige_cosmetics",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27377,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "remnant_kephri",
+      "name": "Remnant of Kephri",
+      "category": "prestige_cosmetics",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27379,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "holy_ornament_kit",
+      "name": "Holy Ornament Kit",
+      "category": "prestige_cosmetics",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25742,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
+      "key": "sanguine_ornament_kit",
+      "name": "Sanguine Ornament Kit",
+      "category": "prestige_cosmetics",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25744,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
+      "key": "metamorphic_dust",
+      "name": "Metamorphic Dust",
+      "category": "prestige_cosmetics",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22386,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "sanguine_dust",
+      "name": "Sanguine Dust",
+      "category": "prestige_cosmetics",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 25746,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
+      "key": "cursed_phalanx",
+      "name": "Cursed Phalanx",
+      "category": "prestige_cosmetics",
+      "points": 125,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27248,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "blessed_quiver",
+      "name": "Blessed Quiver",
+      "category": "prestige_pvm",
+      "points": 200,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "dizanas_quiver",
+      "name": "Dizana's Quiver",
+      "category": "prestige_pvm",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 28947,
+        "temple_category": "fortis_colosseum"
+      }
+    },
+    {
+      "key": "infernal_cape",
+      "name": "Infernal Cape",
+      "category": "prestige_pvm",
+      "points": 400,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21295,
+        "temple_category": "the_inferno"
+      }
+    },
+    {
+      "key": "blood_torva",
+      "name": "Blood Torva Unlock",
+      "category": "prestige_pvm",
+      "points": 500,
+      "description": "Unlock Blood Torva. Torva ownership is not required.",
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "radiant",
+      "name": "Radiant Unlock",
+      "category": "prestige_pvm",
+      "points": 500,
+      "description": "Unlock the Radiant cosmetic.",
+      "verification": {
+        "type": "manual"
+      }
     },
     {
       "key": "bandos_godsword",
@@ -407,14 +534,274 @@
       "category": "prestigious_items",
       "points": 75,
       "description": "Verified through the Bandos Hilt collection log slot.",
-      "verification": { "type": "collection_item", "item_id": 11812, "temple_category": "general_graardor" }
+      "verification": {
+        "type": "collection_item",
+        "item_id": 11812,
+        "temple_category": "general_graardor"
+      }
+    },
+    {
+      "key": "dragon_warhammer",
+      "name": "Dragon Warhammer",
+      "category": "prestigious_items",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 13576,
+        "temple_category": "miscellaneous"
+      }
+    },
+    {
+      "key": "elder_maul",
+      "name": "Elder Maul",
+      "category": "prestigious_items",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 21003,
+        "temple_category": "chambers_of_xeric"
+      }
     },
     {
       "key": "ralos",
       "name": "Tonalztics of Ralos",
       "category": "prestigious_items",
+      "points": 200,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 28919,
+        "temple_category": "fortis_colosseum"
+      }
+    },
+    {
+      "key": "zaryte_crossbow",
+      "name": "Zaryte Crossbow",
+      "category": "prestigious_items",
+      "points": 225,
+      "description": "Verified through the Nihil Horn collection log slot.",
+      "verification": {
+        "type": "collection_item",
+        "item_id": 26372,
+        "temple_category": "nex"
+      }
+    },
+    {
+      "key": "obligator",
+      "name": "Obligator",
+      "category": "prestigious_items",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 34717,
+        "temple_category": "the_fractured_archive"
+      }
+    },
+    {
+      "key": "scythe",
+      "name": "Scythe of Vitur",
+      "category": "prestigious_items",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 22486,
+        "temple_category": "theatre_of_blood"
+      }
+    },
+    {
+      "key": "tumekens_shadow",
+      "name": "Tumeken's Shadow",
+      "category": "prestigious_items",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 27277,
+        "temple_category": "tombs_of_amascut"
+      }
+    },
+    {
+      "key": "twisted_bow",
+      "name": "Twisted Bow",
+      "category": "prestigious_items",
+      "points": 250,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 20997,
+        "temple_category": "chambers_of_xeric"
+      }
+    },
+    {
+      "key": "maggot_king_log",
+      "name": "Maggot King Completion",
+      "category": "miscellaneous",
+      "points": 50,
+      "description": "Every Maggot King slot, excluding the pet.",
+      "icon_item_id": 33634,
+      "verification": {
+        "type": "green_log",
+        "temple_category": "maggot_king",
+        "excluded_item_ids": [
+          33642
+        ]
+      }
+    },
+    {
+      "key": "soulflame_horn",
+      "name": "Soulflame Horn",
+      "category": "miscellaneous",
+      "points": 50,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 30759,
+        "temple_category": "yama"
+      }
+    },
+    {
+      "key": "elite_void",
+      "name": "Full Elite Void",
+      "category": "miscellaneous",
+      "points": 50,
+      "icon_item_id": 13072,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "ornate_rejuvenation_pool",
+      "name": "Ornate Rejuvenation Pool",
+      "category": "miscellaneous",
+      "points": 50,
+      "verification": {
+        "type": "manual"
+      }
+    },
+    {
+      "key": "voidwaker",
+      "name": "Voidwaker",
+      "category": "miscellaneous",
+      "points": 75,
+      "description": "Verified through the hilt, blade and gem collection log slots.",
+      "icon_item_id": 27690,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 27681,
+            "temple_category": "callisto_and_artio"
+          },
+          {
+            "item_id": 27684,
+            "temple_category": "vetion_and_calvarion"
+          },
+          {
+            "item_id": 27687,
+            "temple_category": "venenatis_and_spindel"
+          }
+        ]
+      }
+    },
+    {
+      "key": "ultor_ring",
+      "name": "Ultor Ring",
+      "category": "miscellaneous",
+      "points": 100,
+      "description": "Verified through the Ultor vestige collection log slot.",
+      "icon_item_id": 28307,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 28285,
+        "temple_category": "vardorvis"
+      }
+    },
+    {
+      "key": "tormented_synapses",
+      "name": "3 Tormented Synapses",
+      "category": "miscellaneous",
+      "points": 100,
+      "verification": {
+        "type": "collection_item",
+        "item_id": 29580,
+        "temple_category": "tormented_demons",
+        "min_count": 3
+      }
+    },
+    {
+      "key": "soulreaper_axe",
+      "name": "Soulreaper Axe",
+      "category": "miscellaneous",
       "points": 150,
-      "verification": { "type": "collection_item", "item_id": 28919, "temple_category": "fortis_colosseum" }
+      "description": "Verified through the four axe-piece collection log slots.",
+      "icon_item_id": 28338,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 28321,
+            "temple_category": "duke_sucellus"
+          },
+          {
+            "item_id": 28325,
+            "temple_category": "the_leviathan"
+          },
+          {
+            "item_id": 28319,
+            "temple_category": "vardorvis"
+          },
+          {
+            "item_id": 28323,
+            "temple_category": "the_whisperer"
+          }
+        ]
+      }
+    },
+    {
+      "key": "oathplate_armour",
+      "name": "Full Oathplate Armor",
+      "category": "miscellaneous",
+      "points": 150,
+      "description": "Oathplate helm, chest and legs.",
+      "icon_item_id": 30753,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 30750,
+            "temple_category": "yama"
+          },
+          {
+            "item_id": 30753,
+            "temple_category": "yama"
+          },
+          {
+            "item_id": 30756,
+            "temple_category": "yama"
+          }
+        ]
+      }
+    },
+    {
+      "key": "inquisitors_armour",
+      "name": "Full Inquisitor's Armor",
+      "category": "miscellaneous",
+      "points": 200,
+      "description": "Inquisitor's great helm, hauberk and plateskirt.",
+      "icon_item_id": 24420,
+      "verification": {
+        "type": "collection_item",
+        "items": [
+          {
+            "item_id": 24419,
+            "temple_category": "the_nightmare"
+          },
+          {
+            "item_id": 24420,
+            "temple_category": "the_nightmare"
+          },
+          {
+            "item_id": 24421,
+            "temple_category": "the_nightmare"
+          }
+        ]
+      }
     }
   ]
 }

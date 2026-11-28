@@ -86,7 +86,7 @@ interface ClogResponse {
     total_collections_finished: number;
     ehc: number;
     last_checked: string;
-    items: Record<string, { id: number }[]>;
+    items: Record<string, { id: number; count: number }[]>;
   };
 }
 
@@ -146,7 +146,10 @@ export async function lookupPlayer(
     clogData = {
       asOf: toIso(clog.data.last_checked),
       categories: Object.fromEntries(
-        Object.entries(clog.data.items).map(([cat, items]) => [cat, items.map((i) => i.id)]),
+        Object.entries(clog.data.items).map(([cat, items]) => [
+          cat,
+          Object.fromEntries(items.map((i) => [i.id, i.count])),
+        ]),
       ),
     };
   }
