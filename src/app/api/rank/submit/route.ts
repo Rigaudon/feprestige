@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
                 {
                   type: 1,
                   components: [
-                    { type: 2, style: 5, label: "View full breakdown", url: breakdownUrl },
+                    { type: 2, style: 5, label: "Review rank calculator input", url: breakdownUrl },
                   ],
                 },
               ],
