@@ -25,6 +25,9 @@ export const RANK_REQUEST_ROLE_IDS = [
 /** Where the "Apply" panel is posted (✅〢apply✅). */
 export const APPLY_CHANNEL_ID = "1485800691409617006";
 
+/** Where the rank-only panel (just "Request rank") is posted (📈〢ranking-system). */
+export const RANKING_CHANNEL_ID = "1537496124041072711";
+
 /**
  * Closed applications move to the highest-numbered category whose name matches
  * this (the existing "application archive 1..3" and the misspelt

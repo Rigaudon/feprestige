@@ -6,6 +6,7 @@ import { registerCommands, postOrEditPanel } from "@/discord/applications/intera
 //
 //   POST /api/discord/applications?action=panel                  (post a new one)
 //   POST /api/discord/applications?action=panel&messageId=<id>   (edit in place)
+//   ...&panel=ranking   (the ranking-system channel's "Request rank" panel)
 //   POST /api/discord/applications?action=commands               (register /application)
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
@@ -34,7 +35,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Unknown action" }, { status: 400 });
   }
   try {
-    const msg = await postOrEditPanel(q.get("messageId") ?? undefined);
+    const msg = await postOrEditPanel(
+      q.get("messageId") ?? undefined,
+      q.get("panel") === "ranking" ? "ranking" : "apply",
+    );
     return NextResponse.json({ messageId: msg.id, channelId: msg.channel_id });
   } catch (err) {
     console.error("[applications] panel failed", err);

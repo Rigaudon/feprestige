@@ -30,9 +30,11 @@ import {
   GUILD_ID,
   QUESTIONS,
   RANK_REQUEST_ROLE_IDS,
+  RANKING_CHANNEL_ID,
   SITE_URL,
   questionText,
 } from "./config";
+import { rankingConfig } from "../../ranking/config";
 import { normalizeRsn } from "../../ranking/temple";
 import { signLink } from "./token";
 
@@ -471,10 +473,32 @@ async function closeInBackground(i: Interaction, { publicResponse }: { publicRes
 export const COMMAND_NAME = "application";
 
 /** Registered (guild-scoped) via POST /api/discord/applications?action=commands. */
+// /application rank: grouped here (not /rank) because another bot already owns /rank.
+const RANK_SUBCOMMAND = {
+        type: 1,
+        name: "rank",
+        description: "Give a member a clan rank role (creates the role if it doesn't exist)",
+        options: [
+          {
+            type: 3,
+            name: "rank",
+            description: "The rank to give",
+            required: true,
+            // Discord allows up to 25 choices; the config has far fewer ranks.
+            choices: rankingConfig.ranks.slice(0, 25).map((r) => ({ name: r.name, value: r.key })),
+          },
+          {
+            type: 6,
+            name: "user",
+            description: "Who to rank (defaults to whoever opened this channel)",
+          },
+        ],
+};
+
 export const COMMANDS = [
   {
     name: COMMAND_NAME,
-    description: "Manage this application channel",
+    description: "Applications and rank requests",
     type: 1,
     options: [
       {
@@ -494,12 +518,15 @@ export const COMMANDS = [
         name: "close",
         description: "Close this application and move it to the archive",
       },
+      RANK_SUBCOMMAND,
     ],
   },
 ];
 
 async function handleCommand(i: Interaction): Promise<Handled> {
   const sub = i.data?.options?.[0];
+  // Has its own permission check and works outside request channels.
+  if (sub?.name === "rank") return handleRankCommand(i);
   const channel = await channelOf(i);
   if (channel.parent_id !== APPLICATIONS_CATEGORY_ID) {
     return ephemeral("Use this inside an open application channel.");
@@ -556,6 +583,100 @@ async function handleCommand(i: Interaction): Promise<Handled> {
   }
 
   return ephemeral("Unknown command.");
+}
+
+// ── /application rank ────────────────────────────────────────────────────────
+
+/** Administrator, or one of the rank-request roles (Moderator, Co-Owner, Staff). */
+function canAssignRanks(i: Interaction): boolean {
+  const member = i.member!;
+  if ((BigInt(member.permissions) & Perm.ADMINISTRATOR) !== BigInt(0)) return true;
+  return member.roles.some((r) => RANK_REQUEST_ROLE_IDS.includes(r));
+}
+
+interface Role {
+  id: string;
+  name: string;
+  managed?: boolean;
+}
+
+/**
+ * Sets a member's clan rank role: the Discord role named like the config rank
+ * (matched case-insensitively, created if missing), removing any other rank
+ * role they hold so ranks stay exclusive.
+ */
+async function handleRankCommand(i: Interaction): Promise<Handled> {
+  const sub = i.data!.options![0];
+  if (!canAssignRanks(i)) {
+    return ephemeral("Only Moderators, Co-Owners and Staff can assign ranks.");
+  }
+
+  const rankKey = String(sub.options?.find((o) => o.name === "rank")?.value ?? "");
+  const rank = rankingConfig.ranks.find((r) => r.key === rankKey);
+  if (!rank) return ephemeral("Unknown rank.");
+
+  let userId = String(sub.options?.find((o) => o.name === "user")?.value ?? "");
+  if (!userId) {
+    const channel = await channelOf(i);
+    userId = applicantOf(channel) ?? "";
+    if (!userId) {
+      return ephemeral("Pick a user (this isn't a rank request or application channel).");
+    }
+  }
+
+  return {
+    response: { type: Response.DEFERRED_MESSAGE },
+    background: async () => {
+      try {
+        const roles = await discordFetch<Role[]>(`/guilds/${GUILD_ID}/roles`);
+        const byName = (name: string) =>
+          roles.find((r) => !r.managed && r.name.toLowerCase() === name.toLowerCase());
+
+        let role = byName(rank.name);
+        let created = false;
+        if (!role) {
+          role = await discordFetch<Role>(`/guilds/${GUILD_ID}/roles`, {
+            body: { name: rank.name, permissions: "0", mentionable: false, hoist: false },
+          });
+          created = true;
+        }
+
+        const member = await discordFetch<{ roles: string[] }>(
+          `/guilds/${GUILD_ID}/members/${userId}`,
+        );
+        const otherRankRoles = rankingConfig.ranks
+          .filter((r) => r.key !== rank.key)
+          .map((r) => byName(r.name))
+          .filter((r): r is Role => Boolean(r) && member.roles.includes(r!.id));
+
+        for (const old of otherRankRoles) {
+          await discordFetch(`/guilds/${GUILD_ID}/members/${userId}/roles/${old.id}`, {
+            method: "DELETE",
+          });
+        }
+        if (!member.roles.includes(role.id)) {
+          await discordFetch(`/guilds/${GUILD_ID}/members/${userId}/roles/${role.id}`, {
+            method: "PUT",
+          });
+        }
+
+        const removed = otherRankRoles.length
+          ? ` (removed ${otherRankRoles.map((r) => `**${r.name}**`).join(", ")})`
+          : "";
+        await editOriginal(i, {
+          content:
+            `<@${i.member!.user.id}> ranked <@${userId}> as **${rank.name}**${removed}.` +
+            (created ? `\nCreated the **${rank.name}** role — staff can recolour or move it.` : ""),
+          allowed_mentions: { users: [userId] },
+        });
+      } catch (err) {
+        console.error("[rank accept] failed", err);
+        await editOriginal(i, {
+          content: `Couldn't assign **${rank.name}**. Check the member is still in the server and try again.`,
+        }).catch((e) => console.error("[rank accept] report failed", e));
+      }
+    },
+  };
 }
 
 /**
@@ -767,27 +888,40 @@ export function panelMessage() {
             emoji: { name: "📩" },
             custom_id: ID.start,
           },
-          {
-            type: 2,
-            style: 3,
-            label: "Request rank",
-            // The server's Imp clan icon (what Tickets v2's button used).
-            emoji: { id: "1395455832598253610", name: "Clan_icon__Imp" },
-            custom_id: ID.rank,
-          },
+          rankButton(),
         ],
       },
     ],
   };
 }
 
-export async function postOrEditPanel(messageId?: string) {
+/** The ranking-system channel's panel: just "Request rank". */
+export function rankPanelMessage() {
+  return {
+    embeds: [
+      {
+        title: "REQUEST A NEW RANK",
+        color: GOLD,
+        description:
+          "Already in the clan and eligible for a new rank? Press **Request rank**. " +
+          "We'll open a private channel for you and staff, where you'll use our rank " +
+          "calculator to show where you stand.",
+      },
+    ],
+    components: [{ type: 1, components: [rankButton()] }],
+  };
+}
+
+export type PanelKind = "apply" | "ranking";
+
+export async function postOrEditPanel(messageId?: string, kind: PanelKind = "apply") {
+  const channel = kind === "ranking" ? RANKING_CHANNEL_ID : APPLY_CHANNEL_ID;
   const path = messageId
-    ? `/channels/${APPLY_CHANNEL_ID}/messages/${messageId}`
-    : `/channels/${APPLY_CHANNEL_ID}/messages`;
+    ? `/channels/${channel}/messages/${messageId}`
+    : `/channels/${channel}/messages`;
   return discordFetch<{ id: string; channel_id: string }>(path, {
     method: messageId ? "PATCH" : "POST",
-    body: panelMessage(),
+    body: kind === "ranking" ? rankPanelMessage() : panelMessage(),
   });
 }
 
@@ -798,4 +932,15 @@ export async function registerCommands() {
     `/applications/${app.id}/guilds/${GUILD_ID}/commands`,
     { method: "PUT", body: COMMANDS },
   );
+}
+
+function rankButton() {
+  return {
+    type: 2,
+    style: 3,
+    label: "Request rank",
+    // The server's Imp clan icon (what Tickets v2's button used).
+    emoji: { id: "1395455832598253610", name: "Clan_icon__Imp" },
+    custom_id: ID.rank,
+  };
 }

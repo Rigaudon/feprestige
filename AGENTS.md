@@ -275,9 +275,17 @@ Gateway bot on the same application would stop receiving them.
   hint (no "differs from form" warning). Unlike applications, it pings **Moderator, Co-Owner,
   Staff** (`RANK_REQUEST_ROLE_IDS` in `config.ts`) and grants them access on top of the
   category's permissions — so those roles count as staff there.
+- **Ranking-system panel:** the same "Request rank" button also lives on its own panel in
+  📈〢ranking-system (`RANKING_CHANNEL_ID`); post/edit it with `...?action=panel&panel=ranking`.
+- **`/application rank rank:<choice> [user]`** (not `/rank` — another bot owns it) (Administrator or `RANK_REQUEST_ROLE_IDS`): gives the
+  member the Discord role named like the config rank (choices come from `config.json` ranks;
+  matched case-insensitively, ignoring bot-managed roles; **created with no permissions if
+  missing**) and removes any other rank role, so ranks stay exclusive. `user` defaults to whoever
+  opened the rank request / application channel. Roles are found by name, so staff can recolour
+  or reorder them freely — but renaming one breaks the match (a new one would be created).
 - **Slash commands** (staff, in any channel under the applications category, incl. old Tickets
-  v2 ones): `/application add <user>`, `/application remove <user>` (not the applicant), and
-  `/application close` (no confirm; the button keeps one). Grouped under `/application` because
+  v2 ones): `/application add <user>`, `/application remove <user>` (not the applicant),
+  `/application close` (no confirm; the button keeps one), and `/application rank` (above). Grouped under `/application` because
   Tickets v2 already owns `/add`, `/remove`, `/close`. Guild-scoped; (re)register after changing
   `COMMANDS` with `POST /api/discord/applications?action=commands`.
 - **No storage:** the channel is the record. The channel topic (`Application from <@id>`)
