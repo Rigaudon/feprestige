@@ -22,6 +22,13 @@ export const RANK_REQUEST_ROLE_IDS = [
   "1476647360284332145", // Staff
 ];
 
+/**
+ * Role every ranked member also holds, on top of their rank role. Matched by
+ * name (case-insensitive) like the rank roles, and created with no permissions
+ * if missing — so staff can recolour/reorder it, but renaming it breaks the match.
+ */
+export const CLAN_MEMBER_ROLE_NAME = "Clan Member";
+
 /** Where the "Apply" panel is posted (✅〢apply✅). */
 export const APPLY_CHANNEL_ID = "1485800691409617006";
 

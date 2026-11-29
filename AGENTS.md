@@ -287,6 +287,11 @@ Gateway bot on the same application would stop receiving them.
   missing**) and removes any other rank role, so ranks stay exclusive. `user` defaults to whoever
   opened the rank request / application channel. Roles are found by name, so staff can recolour
   or reorder them freely — but renaming one breaks the match (a new one would be created).
+  It also gives the **Clan Member** role (`CLAN_MEMBER_ROLE_NAME`, same find-or-create-by-name
+  rule) that every ranked member holds. To backfill members ranked some other way:
+  `POST /api/discord/applications?action=sync-clan-member[&dryRun=1]` adds it to everyone with a
+  rank role (batched at 40 under the 50-subrequest cap — re-run until `remaining: 0`; never
+  removes it; listing members needs the bot's Server Members intent).
 - **Slash commands** (staff, in any channel under the applications category, incl. old Tickets
   v2 ones): `/application add <user>`, `/application remove <user>` (not the applicant),
   `/application close` (no confirm; the button keeps one), and `/application rank` (above). Grouped under `/application` because

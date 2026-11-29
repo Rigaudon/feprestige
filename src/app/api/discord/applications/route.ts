@@ -4,6 +4,7 @@ import {
   postOrEditPanel,
   registerCommands,
   resyncArchives,
+  syncClanMemberRole,
 } from "@/discord/applications/interactions";
 
 // Posts (or edits) the public "Apply" panel in the apply channel.
@@ -14,6 +15,9 @@ import {
 //   POST /api/discord/applications?action=commands               (register /application)
 //   POST /api/discord/applications?action=resync-archives[&dryRun=1]
 //        (reset archived channels to their archive category's permissions)
+//   POST /api/discord/applications?action=sync-clan-member[&dryRun=1]
+//        (give the Clan Member role to everyone with a rank role; batched,
+//         re-run until remaining is 0)
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
   const secret = process.env.DISCORD_SYNC_SECRET;
@@ -42,6 +46,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(await resyncArchives(q.get("dryRun") === "1"));
     } catch (err) {
       console.error("[applications] resync failed", err);
+      return NextResponse.json({ message: String(err) }, { status: 500 });
+    }
+  }
+  if (q.get("action") === "sync-clan-member") {
+    try {
+      return NextResponse.json(await syncClanMemberRole(q.get("dryRun") === "1"));
+    } catch (err) {
+      console.error("[applications] clan member sync failed", err);
       return NextResponse.json({ message: String(err) }, { status: 500 });
     }
   }

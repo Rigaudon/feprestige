@@ -27,6 +27,7 @@ import {
   APPLY_CHANNEL_ID,
   ARCHIVE_CATEGORY_LIMIT,
   ARCHIVE_CATEGORY_PATTERN,
+  CLAN_MEMBER_ROLE_NAME,
   GUILD_ID,
   QUESTIONS,
   RANK_REQUEST_ROLE_IDS,
@@ -603,10 +604,26 @@ interface Role {
   managed?: boolean;
 }
 
+/** Finds a role by name (case-insensitive, ignoring bot-managed roles). */
+const roleNamed = (roles: Role[], name: string) =>
+  roles.find((r) => !r.managed && r.name.toLowerCase() === name.toLowerCase());
+
+/** The role with this name, creating it (no permissions) if it doesn't exist. */
+async function ensureRole(roles: Role[], name: string): Promise<{ role: Role; created: boolean }> {
+  const existing = roleNamed(roles, name);
+  if (existing) return { role: existing, created: false };
+  const role = await discordFetch<Role>(`/guilds/${GUILD_ID}/roles`, {
+    body: { name, permissions: "0", mentionable: false, hoist: false },
+  });
+  roles.push(role);
+  return { role, created: true };
+}
+
 /**
  * Sets a member's clan rank role: the Discord role named like the config rank
  * (matched case-insensitively, created if missing), removing any other rank
- * role they hold so ranks stay exclusive.
+ * role they hold so ranks stay exclusive. Also gives the Clan Member role
+ * (created if missing), which every ranked member holds.
  */
 async function handleRankCommand(i: Interaction): Promise<Handled> {
   const sub = i.data!.options![0];
@@ -632,24 +649,15 @@ async function handleRankCommand(i: Interaction): Promise<Handled> {
     background: async () => {
       try {
         const roles = await discordFetch<Role[]>(`/guilds/${GUILD_ID}/roles`);
-        const byName = (name: string) =>
-          roles.find((r) => !r.managed && r.name.toLowerCase() === name.toLowerCase());
-
-        let role = byName(rank.name);
-        let created = false;
-        if (!role) {
-          role = await discordFetch<Role>(`/guilds/${GUILD_ID}/roles`, {
-            body: { name: rank.name, permissions: "0", mentionable: false, hoist: false },
-          });
-          created = true;
-        }
+        const { role, created } = await ensureRole(roles, rank.name);
+        const clan = await ensureRole(roles, CLAN_MEMBER_ROLE_NAME);
 
         const member = await discordFetch<{ roles: string[] }>(
           `/guilds/${GUILD_ID}/members/${userId}`,
         );
         const otherRankRoles = rankingConfig.ranks
           .filter((r) => r.key !== rank.key)
-          .map((r) => byName(r.name))
+          .map((r) => roleNamed(roles, r.name))
           .filter((r): r is Role => Boolean(r) && member.roles.includes(r!.id));
 
         for (const old of otherRankRoles) {
@@ -657,19 +665,26 @@ async function handleRankCommand(i: Interaction): Promise<Handled> {
             method: "DELETE",
           });
         }
-        if (!member.roles.includes(role.id)) {
-          await discordFetch(`/guilds/${GUILD_ID}/members/${userId}/roles/${role.id}`, {
-            method: "PUT",
-          });
+        for (const add of [role, clan.role]) {
+          if (!member.roles.includes(add.id)) {
+            await discordFetch(`/guilds/${GUILD_ID}/members/${userId}/roles/${add.id}`, {
+              method: "PUT",
+            });
+          }
         }
 
         const removed = otherRankRoles.length
           ? ` (removed ${otherRankRoles.map((r) => `**${r.name}**`).join(", ")})`
           : "";
+        const createdNames = [created && rank.name, clan.created && clan.role.name].filter(Boolean);
         await editOriginal(i, {
           content:
             `<@${i.member!.user.id}> ranked <@${userId}> as **${rank.name}**${removed}.` +
-            (created ? `\nCreated the **${rank.name}** role — staff can recolour or move it.` : ""),
+            (createdNames.length
+              ? `\nCreated the ${createdNames.map((n) => `**${n}**`).join(" and ")} role` +
+                `${createdNames.length > 1 ? "s" : ""} — staff can recolour or move ` +
+                `${createdNames.length > 1 ? "them" : "it"}.`
+              : ""),
           allowed_mentions: { users: [userId] },
         });
       } catch (err) {
@@ -679,6 +694,54 @@ async function handleRankCommand(i: Interaction): Promise<Handled> {
         }).catch((e) => console.error("[rank accept] report failed", e));
       }
     },
+  };
+}
+
+/**
+ * Gives the Clan Member role (created if missing) to every member holding a
+ * rank role but not it yet. Batched — the free tier caps a request at 50
+ * subrequests — so re-run until `remaining` is 0. Never removes the role.
+ * Listing members needs the bot's Server Members privileged intent.
+ */
+export async function syncClanMemberRole(dryRun: boolean, limit = 40) {
+  const roles = await discordFetch<Role[]>(`/guilds/${GUILD_ID}/roles`);
+  const rankRoleIds = new Set(
+    rankingConfig.ranks.map((r) => roleNamed(roles, r.name)?.id).filter(Boolean),
+  );
+  const existing = roleNamed(roles, CLAN_MEMBER_ROLE_NAME);
+
+  type Member = { user: { id: string; username: string }; roles: string[] };
+  const members: Member[] = [];
+  for (let after = "0"; ; ) {
+    const page = await discordFetch<Member[]>(
+      `/guilds/${GUILD_ID}/members?limit=1000&after=${after}`,
+    );
+    members.push(...page);
+    if (page.length < 1000) break;
+    after = page[page.length - 1].user.id;
+  }
+
+  const missing = members.filter(
+    (m) => m.roles.some((r) => rankRoleIds.has(r)) && !(existing && m.roles.includes(existing.id)),
+  );
+  const batch = missing.slice(0, limit);
+  let created = false;
+  if (!dryRun && batch.length > 0) {
+    const clan = await ensureRole(roles, CLAN_MEMBER_ROLE_NAME);
+    created = clan.created;
+    for (const m of batch) {
+      await discordFetch(`/guilds/${GUILD_ID}/members/${m.user.id}/roles/${clan.role.id}`, {
+        method: "PUT",
+      });
+    }
+  }
+  return {
+    dryRun,
+    roleExists: Boolean(existing) || created,
+    created,
+    ranked: members.filter((m) => m.roles.some((r) => rankRoleIds.has(r))).length,
+    [dryRun ? "wouldAdd" : "added"]: batch.map((m) => m.user.username),
+    remaining: missing.length - (dryRun ? 0 : batch.length),
   };
 }
 
