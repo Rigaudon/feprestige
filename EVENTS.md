@@ -1,15 +1,63 @@
 # Events — team vs team competition system (design)
 
-> **Status: design only. Nothing here is built yet.** This documents the agreed
-> architecture and, more importantly, *why* each call was made, so the reasoning
-> survives into the handoff. Items marked **[verify]** are load-bearing assumptions
-> that should be confirmed with a throwaway prototype before they're built on.
+> **Status: the engine below is design only.** What *is* built is its Discord-native
+> precursor: team drop competitions with manual submissions, Discord review, a rotating
+> bounty and a single live board message (`src/discord/events/`, see `AGENTS.md` → "Discord events").
+> This file documents the engine's agreed architecture, *why* each call was made, and
+> [how it grows out of what's built](#starting-point-the-discord-native-competitions).
+> Items marked **[verify]** are load-bearing assumptions that should be confirmed with a
+> throwaway prototype before they're built on.
 
 The first event is a **clan bingo**: teams claim tiles, tiles are satisfied by in-game
 drops/achievements reported by a RuneLite plugin, and everyone watches a live board.
 The system is built to be **reused for later events**, so the split between "engine"
 and "per-event config" is the central design concern — see
 [Engine vs per-event](#engine-vs-per-event).
+
+## Starting point: the Discord-native competitions
+
+Shipped first because it needs no new infrastructure: everything runs on the site's existing
+worker, Interactions Endpoint and R2 bucket. A competition is config in
+`src/discord/events/registry.ts`; players press **Submit a drop** (item + screenshot),
+moderators/captains **Approve / Deny** in a submissions channel, `/competition` adjusts
+points, and a scheduled **bounty** rotation (shown on the one board message, which is edited
+in place) picks a raid + bosses whose drops score ×N.
+
+It deliberately already follows this design's rules, so the engine is an upgrade of the
+*input* side, not a rewrite of the model:
+
+| Built (competitions) | Engine equivalent | Carry over as-is? |
+|---|---|---|
+| Scores are a fold over approved submissions + adjustments using the current config; no stored totals | [Decision 1](#1-append-only-event-log-derive-everything-else) | Yes — same rule, same `score = Σ claims + Σ adjustments` |
+| Adjustments: `{team, points, reason, by}`, removal is marked, never deleted | `adjustment` fold output + admin log entries | Yes |
+| Bounty: seeded schedule of fixed slots, each a multiplier on drops from named WOM bosses; derived from config, never stored | A **modifier** rule: active window × source match × factor | Yes, generalised — see below |
+| Team = holding a Discord role, captured on each submission | `registration` table | Partly — see below |
+| Submit + Discord review | Manual tile claim ([Admin panel](#admin-panel)) | Yes — becomes the manual path beside Dink ingest |
+| Drop list entries carry `womKeys` (source bosses) | `GameEvent.source` matching ([Open question 1](#open-questions)) | Seed for tile/rule matching |
+| R2 `competitions/<id>/state.json`, etag-conditional writes | Event DO log | Migrate — see below |
+
+**What changes in the engine:**
+
+- **Input:** Dink pushes structured drops, so most claims stop needing a human. Discord
+  submit/review stays as the manual-claim route for what auto-matching misses.
+- **Bounty timing improves.** Competitions apply the bounty active when a drop was
+  *submitted* (the only timestamp a screenshot gives us), so a slow submitter can miss it.
+  Dink's `occurredAt` lets the engine apply modifiers by when the drop actually happened.
+- **Modifiers, not a bounty special case.** Generalise the bounty to "during slot n, events
+  whose `source` is in this set score ×`factor`". The competition schedule is already a pure
+  function of config + an HMAC-keyed seed (`competition/bounty.ts`), which fits decision 1
+  well: modifiers are *derived*, so they need no log entries — but their config must then be
+  frozen at launch (or versioned, if a mid-event change must not rewrite history).
+- **Teams:** keep "team = Discord role" as the default source (staff already manage roles;
+  zero sign-up). Each claim snapshots the team, exactly as submissions do today. Explicit
+  `registration` rows are only needed for events that aren't role-based.
+- **State → log:** every competition record already carries an actor and timestamp
+  (submission, decision, adjustment, removal), so a competition's `state.json`
+  replays into the DO log as `kind: 'admin' | 'game'` entries without loss.
+- **Interactions Endpoint:** Discord allows **one** per bot application, and it's the main
+  site worker's `/api/discord/interactions`. The engine either receives Discord interactions
+  forwarded from there (by custom-id prefix, as `comp:` is routed today) or uses a second
+  bot application. Decide before building engine-side buttons.
 
 ## Why a separate app (not part of this Next.js site)
 
@@ -153,6 +201,10 @@ bingo card needs. Dink also has per-notification screenshot toggles, which satis
 "text, not screenshots".
 
 ### 4. Text only — no screenshot re-hosting
+
+*(Manual submissions in the built competitions do need proof: the screenshot is re-uploaded
+to the submission's Discord message — not R2 — so it outlives the modal's expiring upload
+url. Dink claims still need none.)*
 
 Drops re-hosts images to R2 because Discord CDN URLs are signed and expire (~24h). The
 events system **does not need this**: the notification text/JSON is the input, so ingest
@@ -344,10 +396,10 @@ Cloudflare's current published rates.
 2. **Where the app lives** — new repo, or a subdirectory of this one with its own
    `wrangler.jsonc`. Separate repo is cleaner for the handoff; a subdirectory is easier to
    keep in sync.
-3. **Slash commands.** A Discord interactions endpoint (`/claim`, admin approvals from
-   Discord) is a plausible v2. It needs Ed25519 signature verification **[verify** Workers
-   Web Crypto Ed25519 support at our compatibility date**]** and a 3-second ACK — respond
-   type 5 (deferred), finish in `waitUntil`, then PATCH the follow-up. Not load-bearing;
-   the site's own auth covers claiming on day one.
+3. **Slash commands.** *Resolved by the built competitions:* the site worker already runs a
+   Discord Interactions Endpoint (Ed25519 via Workers Web Crypto, 3-second ACK with deferred
+   responses finished in `after()`), with submit/approve buttons and `/competition`. The open
+   part is only routing engine interactions — see
+   [Starting point](#starting-point-the-discord-native-competitions).
 4. **Proof images** — currently out (see decision 4). If they come back, so does R2
    re-hosting.

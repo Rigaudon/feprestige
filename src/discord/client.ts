@@ -15,28 +15,49 @@ const DISCORD_API = "https://discord.com/api/v10";
 // Courtesy identifier, like the WOM user agent — not a secret.
 const USER_AGENT = "FE Prestige clan site (github.com/feprestige)";
 
+/** A file to upload with a message (referenced from embeds as `attachment://<name>`). */
+export interface DiscordFile {
+  name: string;
+  data: Blob;
+}
+
 /**
- * Authenticated Discord REST call (GET by default; pass `body` to send JSON).
- * Server-only. Retries a couple of times on 429 using the server-provided retry
- * delay, then throws on any non-2xx.
+ * Authenticated Discord REST call (GET by default; pass `body` to send JSON,
+ * plus `files` to send multipart with `body` as payload_json). Server-only.
+ * Retries a couple of times on 429 using the server-provided retry delay, then
+ * throws on any non-2xx.
  */
 export async function discordFetch<T>(
   path: string,
-  init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown } = {},
+  init: {
+    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    body?: unknown;
+    files?: DiscordFile[];
+  } = {},
 ): Promise<T> {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) throw new Error("DISCORD_BOT_TOKEN is not set");
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const hasBody = init.body !== undefined;
+    const hasBody = init.body !== undefined || Boolean(init.files?.length);
+    let body: string | FormData | undefined;
+    if (init.files?.length) {
+      // Rebuilt per attempt: a FormData body can't be replayed after a 429.
+      body = new FormData();
+      body.append("payload_json", JSON.stringify(init.body ?? {}));
+      init.files.forEach((f, n) => (body as FormData).append(`files[${n}]`, f.data, f.name));
+    } else if (hasBody) {
+      body = JSON.stringify(init.body);
+    }
     const res = await fetch(`${DISCORD_API}${path}`, {
       method: init.method ?? (hasBody ? "POST" : "GET"),
       headers: {
         Authorization: `Bot ${token}`,
         "User-Agent": USER_AGENT,
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        // multipart sets its own Content-Type (with the boundary).
+        ...(hasBody && !init.files?.length ? { "Content-Type": "application/json" } : {}),
       },
-      body: hasBody ? JSON.stringify(init.body) : undefined,
+      body,
       cache: "no-store",
     });
 

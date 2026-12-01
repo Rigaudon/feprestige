@@ -3,17 +3,25 @@
 // scheduled time; posts for every event whose window contains that minute and
 // whose crontab matches it.
 //
+// The same tick keeps competition boards current: at each bounty slot boundary
+// (and at the start/end) it re-renders the board, so the bounty rotates and the
+// Submit button closes on time without anyone touching it. Results for those
+// are reported as "board:<competition id>".
+//
 // Outbound-only — no Gateway, nothing always-on — so it fits the free Workers
 // tier. Events are isolated: a bad crontab or a failing post in one event is
 // reported in the result and doesn't stop the others.
 
 import { discordFetch } from "../client";
+import { refreshBoard } from "./competition/board";
+import type { Competition } from "./competition/types";
 import { cronMatches } from "./cron";
-import { EVENTS } from "./registry";
+import { COMPETITIONS, EVENTS } from "./registry";
 import type { ScheduledEvent, ScheduledPost } from "./types";
 
 export type EventResult =
   | { id: string; status: "posted"; messageId: string }
+  | { id: string; status: "refreshed" }
   | { id: string; status: "dry-run"; content: string }
   | { id: string; status: "skipped"; reason: string }
   | { id: string; status: "error"; error: string };
@@ -63,8 +71,31 @@ async function runOne(
 }
 
 /**
- * Run every due event for the minute containing `at`.
- * - `only`: restrict to one event id.
+ * Whether a competition's board needs re-rendering at this minute: its start,
+ * its end, and every bounty slot boundary in between.
+ */
+function boardDue(c: Competition, minute: number): boolean {
+  const start = Date.parse(c.start);
+  const end = Date.parse(c.end);
+  if (minute === start || minute === end) return true;
+  if (!c.bounty || minute < start || minute > end) return false;
+  return (minute - start) % (c.bounty.everyMinutes * 60_000) === 0;
+}
+
+async function refreshOne(c: Competition, dryRun: boolean): Promise<EventResult> {
+  const id = `board:${c.id}`;
+  if (dryRun) return { id, status: "dry-run", content: "re-render the competition board" };
+  try {
+    const out = await refreshBoard(c);
+    return out.refreshed ? { id, status: "refreshed" } : { id, status: "skipped", reason: "not launched" };
+  } catch (err) {
+    return { id, status: "error", error: String(err) };
+  }
+}
+
+/**
+ * Run every due event (and competition board refresh) for the minute containing `at`.
+ * - `only`: restrict to one event id (or "board:<competition id>").
  * - `force`: ignore window + crontab (requires `only`) — for manual testing.
  * - `dryRun`: build posts but don't send.
  */
@@ -76,7 +107,10 @@ export async function runDueEvents(
   const minute = new Date(Math.floor(at.getTime() / 60_000) * 60_000);
   const force = Boolean(opts.force && opts.only);
   const events = opts.only ? EVENTS.filter((e) => e.id === opts.only) : EVENTS;
-  if (opts.only && events.length === 0) {
+  const boards = COMPETITIONS.filter((c) =>
+    opts.only ? `board:${c.id}` === opts.only : boardDue(c, minute.getTime()),
+  );
+  if (opts.only && events.length === 0 && boards.length === 0) {
     return [{ id: opts.only, status: "error", error: "no such event" }];
   }
   // Sequential: a handful of events at most, and it keeps Discord rate limits simple.
@@ -84,5 +118,7 @@ export async function runDueEvents(
   for (const e of events) {
     results.push(await runOne(e, minute, { dryRun: Boolean(opts.dryRun), force }));
   }
+  // `only` + board: refresh regardless of the minute (that's the point of asking).
+  for (const c of boards) results.push(await refreshOne(c, Boolean(opts.dryRun)));
   return results;
 }

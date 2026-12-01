@@ -14,6 +14,9 @@
 // stays correct across deploys or if a post is deleted. Needs the bot to have
 // Read Message History in the channel; if that read fails the tick errors
 // rather than risk posting a repeat.
+//
+// Competitions have their own bounty (a seeded schedule, competition/bounty.ts,
+// shown on the competition board) — this kind is the standalone channel post.
 
 import { discordFetch } from "@/discord/client";
 import type { DiscordMessage } from "@/discord/types";
@@ -21,29 +24,10 @@ import { METRIC_PROPS, metricName } from "@/wom/metrics";
 import { getGroupBulkHiscores } from "@/wom/queries";
 import { getWomPageSettings } from "@/wom/settings";
 
+import { RAIDS, type Raid } from "../raids";
 import type { PostBuilder } from "../types";
 
-export interface Raid {
-  name: string;
-  /** WOM boss keys for this raid and its variants — kept out of the boss pool. */
-  womKeys: string[];
-}
-
-export const RAIDS: Raid[] = [
-  {
-    name: "Chambers of Xeric",
-    womKeys: ["chambers_of_xeric", "chambers_of_xeric_challenge_mode"],
-  },
-  {
-    name: "Theatre of Blood",
-    womKeys: ["theatre_of_blood", "theatre_of_blood_hard_mode"],
-  },
-  {
-    name: "Tombs of Amascut",
-    womKeys: ["tombs_of_amascut", "tombs_of_amascut_expert"],
-  },
-  { name: "The Fractured Archive", womKeys: ["the_fractured_archive"] },
-];
+export { RAIDS, type Raid };
 
 export interface BountyOptions {
   /** Raids to draw from. Default: RAIDS. */

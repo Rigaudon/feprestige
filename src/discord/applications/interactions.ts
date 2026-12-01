@@ -38,6 +38,7 @@ import {
 import { rankingConfig } from "../../ranking/config";
 import { normalizeRsn } from "../../ranking/temple";
 import { signLink } from "./token";
+import { COMPETITION_COMMANDS } from "../events/competition/commands";
 
 // ── Discord shapes (minimal, local — same convention as src/discord/types.ts) ─
 
@@ -1021,12 +1022,16 @@ export async function postOrEditPanel(messageId?: string, kind: PanelKind = "app
   });
 }
 
-/** Overwrites the bot's guild commands with COMMANDS (guild-scoped: instant). */
+/**
+ * Overwrites the bot's guild commands (guild-scoped: instant). This PUT
+ * replaces *every* guild command, so all of them go in one list: /application
+ * plus the team competitions' /competition.
+ */
 export async function registerCommands() {
   const app = await discordFetch<{ id: string }>("/applications/@me");
   return discordFetch<{ name: string }[]>(
     `/applications/${app.id}/guilds/${GUILD_ID}/commands`,
-    { method: "PUT", body: COMMANDS },
+    { method: "PUT", body: [...COMMANDS, ...COMPETITION_COMMANDS] },
   );
 }
 

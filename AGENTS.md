@@ -81,6 +81,8 @@ src/app/api/rank/lookup/route.ts      public TempleOSRS lookup for the rank calc
 src/app/api/rank/submit/route.ts      signed-link post of a calculator result to an application channel
 src/app/api/discord/interactions/route.ts  Discord Interactions Endpoint (apply button/modal/close)
 src/app/api/discord/applications/route.ts  secret-gated: post/edit the Apply panel
+src/app/api/discord/competitions/route.ts  secret-gated: launch / refresh a competition board
+src/discord/events/                   Discord events: registry.ts (scheduled posts + competitions), run cron kinds/ competition/
 src/discord/applications/             Clan applications: config (ids, questions) interactions token link verify
 sanity.config.ts sanity.cli.ts        Studio/CLI config (root)
 next.config.ts open-next.config.ts wrangler.jsonc
@@ -132,10 +134,17 @@ drops). Unlike Sanity content, it's a separate ingest → storage → read pipel
   resolve (e.g. deleted users) degrade to a neutral chip. Run `?mode=recaption` once after a
   deploy to fix drops ingested before this existed.
 
-## Scheduled Discord events — `src/discord/events/`
+## Discord events — `src/discord/events/`
 
-Short-lived (≈ a week) campaigns that post to a channel on their own schedule with their own
-logic. Outbound-only REST posting (free tier; no Gateway, nothing always-on).
+Short-lived (≈ a week) clan campaigns that run entirely in Discord: **scheduled posts** (a
+channel gets a post on its own schedule) and **team competitions** (drop races with
+submissions, review and a live board message). Both are configured in one file,
+`events/registry.ts` (`EVENTS` + `COMPETITIONS`), and share one per-minute tick, which also
+re-renders competition boards when their **bounty** (rotating bonus raid/bosses) changes.
+No Gateway, nothing always-on (free tier). This is the shipped, Discord-native counterpart to the planned
+bingo engine in `EVENTS.md`, which is designed to reuse its model — see that file.
+
+### Scheduled posts
 
 - **Kind vs instance.** A *kind* (`kinds/*.ts`) is reusable logic: a factory taking options and
   returning a `PostBuilder` (`(ctx) => Promise<ScheduledPost | null>`; `null` skips the tick).
@@ -160,11 +169,87 @@ logic. Outbound-only REST posting (free tier; no Gateway, nothing always-on).
   back-to-back repeats:** it reads the channel history (up to 5×100 msgs) for the newest
   *bot-authored* `Active Bounty:` post and excludes its raid + bosses — the channel is the state,
   no storage. Needs Read Message History; if that read fails the tick errors instead of risking
-  a repeat.
+  a repeat. (Competitions don't use this kind — their bounty is a seeded schedule, below.)
+- **Competition boards ride the same tick:** `run.ts` also re-renders each launched
+  competition's board at its start, its end, and every bounty slot boundary (results
+  `board:<id>`; force one with `?event=board:<id>`).
 - **Manual:** `POST /api/discord/events` (bearer `DISCORD_SYNC_SECRET`) with `?dryRun=1`,
   `?at=<ISO|ms>`, or `?event=<id>&force=1` (post one event now, ignoring window/cron).
-- Distinct from the planned bingo/team events system in `EVENTS.md` (separate worker); a future
-  kind could read that system's state.
+
+### Team competitions — `events/competition/`
+
+Team vs team drop races, on the same Interactions Endpoint as applications (custom ids
+starting `comp:` and the `/competition` command are routed here by `api/discord/interactions`).
+
+- **Config is code:** a `Competition` const in `events/registry.ts`, listed in `COMPETITIONS` —
+  `id`, `title`, `start`/`end` (submissions only inside the window; reviewing keeps working
+  after it), `channels` (`board`, `submissions`), `teams` (`key`, `name`, `role`),
+  `approverRoles`, `adminRoles`, optional `bounty: {everyMinutes, multiplier (1.5), bosses (3),
+  seed?}` (turns the rotating bounty on), and `bosses` → `items` (`key`, `name`, `points`).
+  Long drop lists live in `competition/droplists/` (the Fe Prestige Hunt one is normalized from
+  the organisers' spreadsheet: official OSRS names, points = sheet ÷ 20 rounded half-up, and
+  each line's comment keeps the sheet's points + wording). Entries are
+  `kind: "raid"` or boss (default); **a raid's variants count as the raid** (CM / Hard Mode /
+  Expert drops are listed under it). `womKeys` (WOM boss keys, per entry or per item for grouped
+  entries like Dagannoth Kings) are reference data for future auto-matching only. Validated at
+  load (`competition/validate.ts`: ≤25 items per entry, ≤25 raids, ≤5 picker dropdowns). Roles
+  are a snowflake id or a name (case-insensitive, like the rank roles).
+- **Team = Discord role.** A member must hold exactly one team role to submit; the team is
+  stored on the submission, so moving someone later doesn't move their old points.
+- **One public message — the board.** `?action=launch` posts it once: title, time range + live
+  countdown (`<t:…:R>` updates client-side, no
+  edits needed), the current bounty + when the next one starts, team scores, and the **Submit a
+  drop** button (disabled once ended). Every change after that — submission, decision,
+  adjustment, bounty rotation, the end —
+  **edits that message**; nothing new is posted except submissions (in the submissions channel)
+  and `/competition adjust` notices. Re-running launch edits the saved board (re-posts only if
+  it was deleted); `&messageId=` adopts an existing bot message instead.
+- **Flow:** board **Submit a drop** → ephemeral boss picker (one dropdown if ≤25 entries, else
+  **Raids** + **Bosses A–K / L–Z…** in 25s, sorted ignoring "The", up to 5 dropdowns) → modal (Label-wrapped item
+  dropdown, File Upload of exactly 1 image, optional note) → the bot **re-uploads** the
+  screenshot (modal upload urls expire) to the submissions channel with **Approve / Deny** →
+  decided ones get **Undo**. No DMs — the submission message shows the result. Approvers =
+  Administrator or an `approverRoles` role, and can't review their own submission
+  (Administrators can, for testing). Bounty targets are marked 🎯 in both dropdowns and on the
+  submission.
+- **Bounty = a seeded schedule, not stored rolls** (`competition/bounty.ts`). The window is cut
+  into `everyMinutes` slots from `start`; slot n's raid + bosses come from one sfc32 PRNG stream
+  walked from slot 0, each draw excluding the previous slot's picks (zero back-to-backs whenever
+  the pool has enough fresh entries; otherwise it tops up rather than stalls). It names **drop-list
+  entries** — one raid entry + N boss entries — so grouped entries (Dagannoth Kings, Callisto /
+  Artio, Nightmare / Phosani's) are one target, never split. Any moment's bounty is recomputable from config — scoring,
+  board and the admin listing call the same function. The seed is **HMAC(DISCORD_SYNC_SECRET,
+  "bounty:v1:<id>:<seed>")** because the repo is public: the code alone can't predict bounties.
+  **Freeze the bounty block, `start` and the drop list's entries (adding/removing, keys, kind)
+  once launched** — changing them reshuffles every slot, past ones included (and re-scores).
+  Renaming entries or changing items/points is safe. Rotating the secret would too.
+- **Scoring is a fold, never stored:** `team = Σ approved drops (× bounty.multiplier if the
+  drop's entry is in the bounty slot active when it was *submitted*) + Σ adjustments`
+  (`competition/score.ts`, pure). Changing points or the multiplier re-scores
+  retroactively. Bounty timing is by submission time — a drop submitted after the rotation
+  misses the bonus. Don't rename team/boss/item `key`s mid-event (names are free).
+- **State:** `competitions/<id>/state.json` in the `feprestige-drops` bucket (public via r2.dev,
+  like the other manifests): submissions, adjustments, the board message id (bounties are
+  derived, not stored).
+  Writes are etag-conditional with retry, so simultaneous clicks can't double-count or clobber.
+- **Board scores** show, per team, points, drops, top 3, bounty bonus and adjustments. Status
+  changes only PATCH a submission message's `content` + `components`, never its embeds (which
+  point at the uploaded attachment).
+- **Manual points — `/competition`** (Administrator or the competition's `adminRoles`; today
+  Moderator/Co-Owner/Staff): `adjust team points reason` (negative subtracts; announced publicly
+  with an **Undo** button), `adjustments` (ephemeral list with `#` ids + net per team),
+  `remove id`, `refresh` (re-render the board). Optional `event` defaults to the competition
+  running now. Adjustments are kept in state (removed ones are marked, not deleted). Registered
+  **with** `/application` in one call (`POST /api/discord/applications?action=commands`) because
+  Discord's bulk register replaces every guild command — re-run it after changing teams or
+  competitions in `registry.ts` (their dropdown choices are baked into the registration).
+- **Admin:** `POST /api/discord/competitions?event=<id>&action=launch[&messageId=]`,
+  `...&action=refresh` (re-render + return scores), `...&action=bounties[&at=<ISO|ms>]` (the full
+  bounty schedule, past and future, or the slot at a time — secret-gated because it reveals
+  future bounties). Bearer `DISCORD_SYNC_SECRET`.
+- **Screenshots live in Discord, not R2:** each is re-uploaded as an attachment on its
+  submission message (≤ ~9.5 MB, the bot upload cap), so storage is free and unlimited; R2 only
+  holds the small state JSON. Deleting a submission message (or the channel) deletes its proof.
 
 ## Combat Achievements — `src/wiki/`
 
@@ -359,9 +444,10 @@ Gateway bot on the same application would stop receiving them.
 
 ## Status
 
-Planned (design only, not built): a **team vs team events system** (clan bingo first) —
-a *separate* Cloudflare Worker at `feprestige.com/events/*`, Discord OAuth, Durable
-Object per event, SSE live board, Dink webhook ingest. See `EVENTS.md`.
+Built: Discord-native team competitions with a rotating bounty (see "Discord events").
+Planned (design only, not built): the automated **bingo engine** — a *separate* Cloudflare
+Worker at `feprestige.com/events/*`, Discord OAuth, Durable Object per event, SSE live board,
+Dink webhook ingest — designed to reuse the competition model. See `EVENTS.md`.
 
 Scaffold complete and verified (build/lint clean, worker ~1.2 MiB). Project id is wired.
 Not yet done: seed content in the Studio (Site Settings + a home page), add CORS origins in

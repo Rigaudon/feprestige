@@ -1,0 +1,164 @@
+// The competition board: ONE bot message holding everything public — the
+// event's time range + countdown, the current bounty, team scores and the
+// "Submit a drop" button.
+// Posted once at launch, then edited in place on every change (submission,
+// decision, adjustment) and at each bounty rotation / the end (the events tick
+// calls refreshBoard on those minutes). Nothing else is posted publicly except
+// submissions (in the submissions channel) and adjustment notices.
+
+import { discordFetch } from "../../client";
+import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
+import { GOLD, cid } from "./common";
+import { bountyMultiplier, scoreboard } from "./score";
+import { readState, updateState } from "./state";
+import type { Competition, CompetitionState } from "./types";
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+
+export function boardMessage(c: Competition, state: CompetitionState, schedule: BountySlot[]) {
+  const { teams, pending } = scoreboard(c, state, schedule);
+  const now = Date.now();
+  const startMs = Date.parse(c.start);
+  const endMs = Date.parse(c.end);
+  const start = Math.floor(startMs / 1000);
+  const end = Math.floor(endMs / 1000);
+  const ended = now >= endMs;
+  // Discord renders <t:…> in each viewer's time zone, and the :R (relative)
+  // ones count down live in the client — no re-edits needed to keep them fresh.
+  const range = `📅 <t:${start}:f> → <t:${end}:f>`;
+  const status =
+    now < startMs
+      ? `⏳ Starts <t:${start}:R>`
+      : !ended
+        ? `⏳ Ends <t:${end}:R>`
+        : "🏁 Ended — submissions are closed.";
+
+  const bounty = bountyAt(c, schedule, now);
+  const ts = (ms: number) => Math.floor(ms / 1000);
+  const bountyField = c.bounty
+    ? {
+        name: `🎯 Current bounty — ×${bountyMultiplier(c)} points`,
+        value: bounty
+          ? [
+              bounty.raid ? `**Raid:** ${bounty.raid.name}` : "",
+              bounty.bosses.length ? `**Bosses:** ${bounty.bosses.map((b) => b.name).join(", ")}` : "",
+              `-# Drops from these score ×${bountyMultiplier(c)} · ` +
+                (bounty.to < endMs ? `next bounty <t:${ts(bounty.to)}:R>` : `until the end <t:${ts(bounty.to)}:R>`),
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : ended
+            ? "—"
+            : `The first bounty starts <t:${start}:R>.`,
+      }
+    : null;
+
+  return {
+    embeds: [
+      {
+        title: `🏆 ${c.title}`,
+        color: GOLD,
+        description: `${range}\n${status}`,
+        fields: [
+          ...(bountyField ? [bountyField] : []),
+          ...teams.map((t, n) => ({
+            // No medals for a 0-0 start.
+            name: `${t.points > 0 ? (MEDALS[n] ?? `#${n + 1}`) : "▫️"} ${t.name} — ${t.points} pts`,
+            value: [
+              t.drops === 0
+                ? "No drops yet"
+                : `${t.drops} drop${t.drops === 1 ? "" : "s"} · top: ` +
+                  t.members
+                    .slice(0, 3)
+                    .map((m) => `<@${m.userId}> ${m.points}`)
+                    .join(", "),
+              t.bonus ? `Bounty bonus: +${t.bonus}` : "",
+              t.adjusted ? `Adjustments: ${t.adjusted > 0 ? "+" : ""}${t.adjusted}` : "",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          })),
+        ],
+        footer: { text: `${pending} pending review · updated` },
+        timestamp: new Date(now).toISOString(),
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: ended ? "Submissions closed" : "Submit a drop",
+            emoji: { name: "📸" },
+            custom_id: cid("start", c.id),
+            disabled: ended,
+          },
+        ],
+      },
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+/** Re-renders the board message, if the competition has been launched. */
+export async function refreshBoard(c: Competition) {
+  const [state, schedule] = await Promise.all([readState(c.id), scheduleFor(c)]);
+  if (!state.board) return { refreshed: false, ...scoreboard(c, state, schedule) };
+  const { channelId, messageId } = state.board;
+  await discordFetch(`/channels/${channelId}/messages/${messageId}`, {
+    method: "PATCH",
+    body: boardMessage(c, state, schedule),
+  });
+  return { refreshed: true, ...scoreboard(c, state, schedule) };
+}
+
+const isNotFound = (err: unknown) => /Discord API 404/.test(String(err));
+
+/**
+ * Launches (or re-launches) the board. Safe to re-run: it edits the existing
+ * board instead of posting a second one. (Nothing to roll — the bounty is a
+ * fixed schedule, shown from the competition start.) Which message:
+ *   - `messageId` given: adopt that message (must be the bot's, in the board
+ *     channel) — e.g. to reuse a message after state was lost;
+ *   - else the saved board, if it still exists;
+ *   - else a new post in the board channel.
+ */
+export async function launchBoard(c: Competition, opts: { messageId?: string } = {}) {
+  const [state, schedule] = await Promise.all([readState(c.id), scheduleFor(c)]);
+  const body = boardMessage(c, state, schedule);
+
+  let target = opts.messageId
+    ? { channelId: c.channels.board, messageId: opts.messageId }
+    : state.board;
+  let created = false;
+  if (target) {
+    try {
+      await discordFetch(`/channels/${target.channelId}/messages/${target.messageId}`, {
+        method: "PATCH",
+        body,
+      });
+    } catch (err) {
+      // A hand-picked message must exist; a saved one may have been deleted.
+      if (opts.messageId || !isNotFound(err)) throw err;
+      target = undefined;
+    }
+  }
+  if (!target) {
+    const msg = await discordFetch<{ id: string; channel_id: string }>(
+      `/channels/${c.channels.board}/messages`,
+      { body },
+    );
+    target = { channelId: msg.channel_id, messageId: msg.id };
+    created = true;
+  }
+  if (state.board?.messageId !== target.messageId || state.board?.channelId !== target.channelId) {
+    const board = target;
+    await updateState(c.id, (s) => {
+      s.board = board;
+      return { save: true, result: null };
+    });
+  }
+  return { ...target, created, bounty: bountyAt(c, schedule, Date.now()) ?? null };
+}

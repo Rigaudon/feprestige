@@ -1,0 +1,514 @@
+// Interaction handlers for team drop competitions (custom ids start "comp:").
+// Same endpoint and 3-second rule as applications: slow work answers
+// "deferred" and finishes in `background` (run via after()).
+//
+// Flow:
+//   [Submit a drop] (panel)  -> must be in the window and hold exactly one team
+//                               role; ephemeral boss dropdown (skipped if 1 boss)
+//   boss picked              -> modal: item dropdown, 1 screenshot, note
+//   modal submit             -> deferred; re-upload the screenshot (modal upload
+//                               urls expire) to the submissions channel with
+//                               [Approve] [Deny], record it as pending in R2
+//   [Approve]                -> approver-only; mark approved, update the message,
+//                               refresh the board message
+//   [Deny]                   -> approver-only modal for an optional reason, then
+//                               the same as approve
+//   [Undo]                   -> back to pending (approve/deny buttons return)
+//
+// Approvers = Administrator or any of the competition's approverRoles, and
+// can't decide their own submission (Administrators can, for testing).
+//
+// Custom ids: comp:<action>:<competition>[:<arg>[:<submitter id>]]. The
+// submitter id rides along so permission checks need no state read.
+
+import { discordFetch, type DiscordFile } from "../../client";
+import { GUILD_ID } from "../../applications/config";
+import type { Handled } from "../../applications/interactions";
+import { undoAdjustment } from "./commands";
+import {
+  type Attachment,
+  type CompInteraction,
+  COMPETITION_PREFIX,
+  EPHEMERAL,
+  GOLD,
+  type Role,
+  Response,
+  cid,
+  editOriginal,
+  ephemeral,
+  followUp,
+  guildRoles,
+  hasAnyRole,
+  isAdministrator,
+  resolveRole,
+} from "./common";
+import { competitionById } from "../registry";
+import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
+import { bountyMultiplier, isBountyTarget, itemOf, scoreOf } from "./score";
+import { refreshBoard } from "./board";
+import { updateState } from "./state";
+import type { Boss, Competition, Submission, SubmissionStatus, Team } from "./types";
+
+/** Bots can upload 10 MiB per message; leave headroom for the JSON part. */
+const MAX_UPLOAD_BYTES = 9.5 * 1024 * 1024;
+
+// ── Entry point ──────────────────────────────────────────────────────────────
+
+export async function handleCompetitionInteraction(i: CompInteraction): Promise<Handled> {
+  if (i.guild_id !== GUILD_ID || !i.member) {
+    return ephemeral("Competitions only work inside the Fe Prestige server.");
+  }
+  const [action, compId, arg = "", submitter = ""] = (i.data?.custom_id ?? "")
+    .slice(COMPETITION_PREFIX.length)
+    .split(":");
+  const c = competitionById(compId);
+  if (!c) return ephemeral("This competition no longer exists.");
+
+  switch (action) {
+    case "start":
+      return start(i, c);
+    case "boss":
+      return pickBoss(i, c, i.data?.values?.[0] ?? "");
+    case "submit":
+      return submit(i, c, arg);
+    case "approve":
+      return decide(i, c, arg, submitter, "approved");
+    case "deny":
+      return askDenyReason(i, c, arg, submitter);
+    case "denied":
+      return decide(i, c, arg, submitter, "denied", modalFields(i).reason?.value?.trim());
+    case "undo":
+      return decide(i, c, arg, submitter, "pending");
+    case "adjundo":
+      return undoAdjustment(i, c, Number(arg));
+  }
+  return ephemeral("That button isn't recognised any more.");
+}
+
+// ── Submitting ───────────────────────────────────────────────────────────────
+
+function windowProblem(c: Competition, now = Date.now()): string | null {
+  const start = Date.parse(c.start);
+  const end = Date.parse(c.end);
+  if (now < start) return `**${c.title}** starts <t:${Math.floor(start / 1000)}:R>.`;
+  if (now >= end) return `**${c.title}** has ended — submissions are closed.`;
+  return null;
+}
+
+async function start(i: CompInteraction, c: Competition): Promise<Handled> {
+  const closed = windowProblem(c);
+  if (closed) return ephemeral(closed);
+  const [roles, bounty] = await Promise.all([guildRoles(), activeBounty(c)]);
+  const team = await teamOf(i, c, roles);
+  if (typeof team === "string") return ephemeral(team);
+
+  // One boss: straight to the form.
+  if (c.bosses.length === 1) return pickBoss(i, c, c.bosses[0].key, bounty);
+
+  const option = (b: Boss) => ({
+    label: b.name.slice(0, 100),
+    value: b.key,
+    description:
+      `${b.items.length} item${b.items.length === 1 ? "" : "s"}` +
+      (isBountyTarget(c, bounty, b.key)
+        ? ` · 🎯 bounty ×${bountyMultiplier(c)}`
+        : ""),
+  });
+  return ephemeral(`You're submitting for **${team.team.name}**. Which boss was the drop from?`, {
+    components: bossMenus(c).map((menu, n) => ({
+      type: 1,
+      components: [
+        {
+          type: 3,
+          // Distinct ids per menu; the handler only reads the picked value.
+          custom_id: cid("boss", c.id, String(n)),
+          placeholder: menu.placeholder,
+          options: menu.bosses.map(option),
+        },
+      ],
+    })),
+  });
+}
+
+/** Sort/label name: "The Hueycoatl" files under H. */
+const sortName = (b: Boss) => b.name.replace(/^the\s+/i, "");
+
+/**
+ * The boss picker as up to 5 dropdowns (Discord's limits: 25 options per
+ * dropdown, 5 rows per message): one list if everything fits, otherwise a
+ * "Raids" dropdown plus the bosses A–Z split into chunks of 25, each labelled
+ * with its letter range. validate.ts guarantees it fits.
+ */
+export function bossMenus(c: Competition): { placeholder: string; bosses: Boss[] }[] {
+  const byName = (a: Boss, b: Boss) => sortName(a).localeCompare(sortName(b));
+  const raids = c.bosses.filter((b) => b.kind === "raid").sort(byName);
+  const bosses = c.bosses.filter((b) => b.kind !== "raid").sort(byName);
+  if (c.bosses.length <= 25) return [{ placeholder: "Pick a boss", bosses: [...raids, ...bosses] }];
+  const menus = raids.length ? [{ placeholder: "Raids", bosses: raids }] : [];
+  for (let n = 0; n < bosses.length; n += 25) {
+    const chunk = bosses.slice(n, n + 25);
+    const letter = (b: Boss) => sortName(b)[0].toUpperCase();
+    const range = `${letter(chunk[0])}–${letter(chunk[chunk.length - 1])}`;
+    menus.push({ placeholder: `Bosses ${range}`, bosses: chunk });
+  }
+  return menus;
+}
+
+/** The bounty in effect now (only a hint in the dropdowns, so failures just hide the 🎯). */
+async function activeBounty(c: Competition): Promise<BountySlot | undefined> {
+  try {
+    return bountyAt(c, await scheduleFor(c), Date.now());
+  } catch (err) {
+    console.error("[competitions] bounty schedule failed", err);
+    return undefined;
+  }
+}
+
+async function pickBoss(
+  i: CompInteraction,
+  c: Competition,
+  bossKey: string,
+  bounty?: BountySlot,
+): Promise<Handled> {
+  bounty ??= await activeBounty(c);
+  const boss = c.bosses.find((b) => b.key === bossKey);
+  if (!boss) return ephemeral("That boss isn't part of this competition any more.");
+  return {
+    response: {
+      type: Response.MODAL,
+      data: {
+        custom_id: cid("submit", c.id, boss.key),
+        title: `Submit a drop: ${boss.name}`.slice(0, 45),
+        components: [
+          {
+            type: 18,
+            label: "Item",
+            component: {
+              type: 3,
+              custom_id: "item",
+              placeholder: "What did you get?",
+              options: boss.items.map((it) => ({
+                label: it.name.slice(0, 100),
+                value: it.key,
+                description: isBountyTarget(c, bounty, boss.key)
+                  ? `🎯 bounty: ${Math.round(it.points * bountyMultiplier(c))} points (${it.points} ×${bountyMultiplier(c)})`
+                  : `${it.points} point${it.points === 1 ? "" : "s"}`,
+              })),
+            },
+          },
+          {
+            type: 18,
+            label: "Screenshot",
+            description: "One image showing the drop (loot or chat message).",
+            component: {
+              type: 19,
+              custom_id: "shots",
+              min_values: 1,
+              max_values: 1,
+              file_types: ["image"],
+            },
+          },
+          {
+            type: 18,
+            label: "Note (optional)",
+            description: "Anything reviewers should know, e.g. who was in the raid.",
+            component: { type: 4, custom_id: "note", style: 1, required: false, max_length: 200 },
+          },
+        ],
+      },
+    },
+  };
+}
+
+function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
+  const closed = windowProblem(c);
+  if (closed) return ephemeral(closed);
+  const fields = modalFields(i);
+  const boss = c.bosses.find((b) => b.key === bossKey);
+  const item = itemOf(c, bossKey, fields.item?.values?.[0] ?? "");
+  if (!boss || !item) return ephemeral("That item isn't part of this competition any more.");
+  const shotId = fields.shots?.values?.[0];
+  const shot = shotId ? i.data?.resolved?.attachments?.[shotId] : undefined;
+  if (!shot) return ephemeral("Please attach a screenshot of the drop.");
+  if (!shot.content_type?.startsWith("image/")) return ephemeral("The screenshot must be an image.");
+  if (shot.size > MAX_UPLOAD_BYTES) {
+    return ephemeral("That screenshot is too big (max ~9 MB). Try a smaller one.");
+  }
+  const note = fields.note?.value?.trim() || undefined;
+  const member = i.member!;
+  const userName = member.nick || member.user.global_name || member.user.username;
+
+  return {
+    response: { type: Response.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } },
+    background: async () => {
+      let posted: { id: string; channel_id: string } | null = null;
+      try {
+        const roles = await guildRoles();
+        const team = await teamOf(i, c, roles);
+        if (typeof team === "string") {
+          await editOriginal(i, { content: team });
+          return;
+        }
+
+        const res = await fetch(shot.url);
+        if (!res.ok) throw new Error(`screenshot download ${res.status}`);
+        const file: DiscordFile = { name: `drop.${extOf(shot)}`, data: await res.blob() };
+
+        const sub: Submission = {
+          id: i.id,
+          userId: member.user.id,
+          userName,
+          team: team.team.key,
+          boss: boss.key,
+          item: item.key,
+          ...(note ? { note } : {}),
+          at: Date.now(),
+          channelId: c.channels.submissions,
+          messageId: "",
+          status: "pending",
+        };
+        // Same rule the board uses (bounty active at sub.at), shown to reviewers.
+        const score = scoreOf(c, await scheduleFor(c), sub);
+        posted = await discordFetch<{ id: string; channel_id: string }>(
+          `/channels/${c.channels.submissions}/messages`,
+          {
+            body: {
+              ...statusParts(c, sub),
+              embeds: [submissionEmbed(c, sub, score, team.role?.color, file)],
+              allowed_mentions: { parse: [] },
+            },
+            files: [file],
+          },
+        );
+        sub.messageId = posted.id;
+        await updateState(c.id, (s) => {
+          s.submissions[sub.id] = sub;
+          return { save: true, result: null };
+        });
+
+        await editOriginal(i, {
+          content:
+            `Submitted **${item.name}** (${score.points} pts${score.bounty ? " with the 🎯 bounty bonus" : ""}) ` +
+            `for **${team.team.name}**. ` +
+            "A reviewer will check it; once approved it counts on the board.",
+        });
+        await refreshBoard(c).catch((e) => console.error("[competitions] board refresh failed", e));
+      } catch (err) {
+        console.error("[competitions] submit failed", err);
+        // Don't leave an approvable message behind with no record.
+        if (posted) {
+          await discordFetch(`/channels/${posted.channel_id}/messages/${posted.id}`, {
+            method: "DELETE",
+          }).catch(() => {});
+        }
+        await editOriginal(i, {
+          content: "Sorry, something went wrong submitting that. Please try again in a minute.",
+        }).catch((e) => console.error("[competitions] report failed", e));
+      }
+    },
+  };
+}
+
+// ── Reviewing ────────────────────────────────────────────────────────────────
+
+/** Why this member can't review this submission, or null if they can. */
+async function reviewProblem(i: CompInteraction, c: Competition, submitterId: string) {
+  if (isAdministrator(i)) return null;
+  if (!(await hasAnyRole(i, c.approverRoles))) {
+    return "Only moderators and team captains can review submissions.";
+  }
+  if (submitterId === i.member!.user.id) return "You can't review your own submission.";
+  return null;
+}
+
+async function askDenyReason(
+  i: CompInteraction,
+  c: Competition,
+  subId: string,
+  submitter: string,
+): Promise<Handled> {
+  const problem = await reviewProblem(i, c, submitter);
+  if (problem) return ephemeral(problem);
+  return {
+    response: {
+      type: Response.MODAL,
+      data: {
+        custom_id: cid("denied", c.id, subId, submitter),
+        title: "Deny submission",
+        components: [
+          {
+            type: 18,
+            label: "Reason (optional)",
+            description: "Shown on the submission and sent to the player.",
+            component: { type: 4, custom_id: "reason", style: 2, required: false, max_length: 300 },
+          },
+        ],
+      },
+    },
+  };
+}
+
+const VERB: Record<SubmissionStatus, string> = {
+  approved: "approved",
+  denied: "denied",
+  pending: "reopened",
+};
+
+async function decide(
+  i: CompInteraction,
+  c: Competition,
+  subId: string,
+  submitter: string,
+  status: SubmissionStatus,
+  reason?: string,
+): Promise<Handled> {
+  const problem = await reviewProblem(i, c, submitter);
+  if (problem) return ephemeral(problem);
+  const by = i.member!.user.id;
+
+  return {
+    response: { type: Response.DEFERRED_UPDATE },
+    background: async () => {
+      try {
+        const out = await updateState(c.id, (s) => {
+          const sub: Submission | undefined = s.submissions[subId];
+          // Approve/deny only apply to pending ones and undo only to decided
+          // ones, so double clicks / two reviewers at once are no-ops.
+          if (!sub || (status === "pending") === (sub.status === "pending")) {
+            return { save: false, result: { sub, changed: false } };
+          }
+          sub.status = status;
+          sub.by = by;
+          sub.decidedAt = Date.now();
+          if (reason) sub.reason = reason;
+          else delete sub.reason;
+          return { save: true, result: { sub, changed: true } };
+        });
+
+        if (!out.sub) {
+          await followUp(i, "I can't find that submission any more.");
+          return;
+        }
+        // Always re-render, so a message that missed an earlier edit catches up.
+        await discordFetch(`/channels/${out.sub.channelId}/messages/${out.sub.messageId}`, {
+          method: "PATCH",
+          body: { ...statusParts(c, out.sub), allowed_mentions: { parse: [] } },
+        });
+        if (!out.changed) {
+          await followUp(
+            i,
+            `That submission is already ${out.sub.status}` +
+              (out.sub.by ? ` (by <@${out.sub.by}>).` : "."),
+          );
+          return;
+        }
+        await refreshBoard(c);
+      } catch (err) {
+        console.error(`[competitions] ${VERB[status]} failed`, err);
+        await followUp(i, "Something went wrong saving that. Please try again.").catch(() => {});
+      }
+    },
+  };
+}
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+
+/** The parts of a submission message that change with its status (content + buttons). */
+function statusParts(c: Competition, sub: Submission) {
+  const id = (action: string) => cid(action, c.id, sub.id, sub.userId);
+  const status =
+    sub.status === "pending"
+      ? "🟡 **Pending review**"
+      : sub.status === "approved"
+        ? `✅ **Approved** by <@${sub.by}>`
+        : `❌ **Denied** by <@${sub.by}>${sub.reason ? ` — ${sub.reason}` : ""}`;
+  const buttons =
+    sub.status === "pending"
+      ? [
+          { type: 2, style: 3, label: "Approve", custom_id: id("approve") },
+          { type: 2, style: 4, label: "Deny", custom_id: id("deny") },
+        ]
+      : [{ type: 2, style: 2, label: "Undo", custom_id: id("undo") }];
+  return { content: status, components: [{ type: 1, components: buttons }] };
+}
+
+/** The static part of a submission message (its status lives in `content`). */
+function submissionEmbed(
+  c: Competition,
+  sub: Submission,
+  score: ReturnType<typeof scoreOf>,
+  color: number | undefined,
+  file: DiscordFile,
+) {
+  const boss = c.bosses.find((b) => b.key === sub.boss);
+  const item = itemOf(c, sub.boss, sub.item);
+  const team = c.teams.find((t) => t.key === sub.team);
+  return {
+    title:
+      `${item?.name ?? sub.item} — ${score.points} pts` +
+      (score.bounty ? ` (🎯 ${score.base} ×${bountyMultiplier(c)} bounty)` : ""),
+    color: color || GOLD,
+    author: { name: `${sub.userName} · ${team?.name ?? sub.team}` },
+    description:
+      `**${boss?.name ?? sub.boss}** · submitted by <@${sub.userId}>` +
+      (sub.note ? `\n> ${sub.note.replace(/\n/g, " ")}` : ""),
+    image: { url: `attachment://${file.name}` },
+    footer: { text: c.title },
+    timestamp: new Date(sub.at).toISOString(),
+  };
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The member's team (by role), or a message explaining why they have none. */
+async function teamOf(
+  i: CompInteraction,
+  c: Competition,
+  roles: Role[],
+): Promise<{ team: Team; role?: Role } | string> {
+  const held = new Set(i.member!.roles);
+  const mine = c.teams
+    .map((team) => ({ team, role: resolveRole(roles, team.role) }))
+    .filter((t) => t.role && held.has(t.role.id));
+  if (mine.length === 1) return mine[0];
+  if (mine.length === 0) {
+    return `You're not on a team for **${c.title}** yet — ask staff to give you a team role.`;
+  }
+  return `You have more than one team role (${mine.map((t) => t.team.name).join(", ")}). Ask staff to fix that first.`;
+}
+
+interface ModalField {
+  value?: string;
+  values?: string[];
+}
+
+/** custom_id -> {value | values} from a modal submit (Label-wrapped or action rows). */
+function modalFields(i: CompInteraction): Record<string, ModalField> {
+  const out: Record<string, ModalField> = {};
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as {
+      custom_id?: unknown;
+      value?: unknown;
+      values?: unknown;
+      component?: unknown;
+      components?: unknown;
+    };
+    if (typeof n.custom_id === "string") {
+      out[n.custom_id] = {
+        ...(typeof n.value === "string" ? { value: n.value } : {}),
+        ...(Array.isArray(n.values) ? { values: n.values.map(String) } : {}),
+      };
+    }
+    if (n.component) walk(n.component);
+    if (Array.isArray(n.components)) n.components.forEach(walk);
+  };
+  (i.data?.components ?? []).forEach(walk);
+  return out;
+}
+
+function extOf(a: Attachment): string {
+  const fromName = a.filename.match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase();
+  if (fromName) return fromName;
+  return a.content_type?.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "png";
+}
