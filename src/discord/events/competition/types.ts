@@ -141,8 +141,8 @@ export interface CompetitionState {
   v: 1;
   /** The board message (set at launch), edited on every change. */
   board?: { channelId: string; messageId: string };
-  /** Highest bounty slot announced in the submissions channel (dedupes rotation posts). */
-  announcedSlot?: number;
+  /** Start (epoch ms) of the latest bounty slot announced in the submissions channel (dedupes rotation posts). */
+  announcedFrom?: number;
   submissions: Record<string, Submission>;
   /** Keyed by String(id). */
   adjustments: Record<string, Adjustment>;

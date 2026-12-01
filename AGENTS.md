@@ -174,7 +174,8 @@ bingo engine in `EVENTS.md`, which is designed to reuse its model — see that f
   competition's board at its start, its end, and every bounty slot boundary (results
   `board:<id>`; force one with `?event=board:<id>`), and at each boundary posts the new bounty
   as an embed in the submissions channel (`announceBounty`; result `bounty:<id>`). Each slot is
-  announced at most once — claimed in state (`announcedSlot`) before posting — and only on
+  announced at most once — claimed in state (`announcedFrom`, the slot's start time, so changing
+  `everyMinutes` can't silence it) before posting — and only on
   scheduled ticks of launched competitions (never on a forced refresh or dry run). **Pre-armed:**
   Cloudflare fires crons 10–30s into the minute, so the tick for the minute *before* a boundary
   sleeps until the exact boundary (+250ms) and does that work then; the boundary's own tick still
@@ -212,8 +213,11 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   the channels from their category's permissions.
 - **One public message — the board.** `?action=launch` posts it once: title, time range + live
   countdown (`<t:…:R>` updates client-side, no
-  edits needed), the current bounty + when the next one starts, team scores, and the **Submit a
-  drop** button (disabled once ended). Every change after that — submission, decision,
+  edits needed), the current bounty + when the next one starts, team scores, the **Submit a
+  drop** button (disabled once ended) and **See point values** (`competition/points.ts`: an
+  ephemeral, only-you view of the drop list, one section at a time — Raids / Bosses A–K / L–Z,
+  switched in place — because all ~200 drops exceed a message's 6000-char embed limit; bounty
+  entries marked 🎯 with their boosted value; no I/O, so instant). Every change after that — submission, decision,
   adjustment, bounty rotation, the end —
   **edits that message**; nothing new is posted except submissions + bounty announcements (in
   the submissions channel) and `/competition adjust` notices. Re-running launch edits the saved board (re-posts only if
@@ -244,7 +248,7 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   misses the bonus. Don't rename team/boss/item `key`s mid-event (names are free).
 - **State:** `competitions/<id>/state.json` in the `feprestige-drops` bucket (public via r2.dev,
   like the other manifests): submissions, adjustments, the board message id, the last announced
-  bounty slot (bounties themselves are derived, not stored).
+  bounty slot's start (bounties themselves are derived, not stored).
   Writes are etag-conditional with retry, so simultaneous clicks can't double-count or clobber.
 - **Board scores** show, per team, points, drops, top 3, bounty bonus and adjustments. Status
   changes only PATCH a submission message's `content` + `components`, never its embeds (which

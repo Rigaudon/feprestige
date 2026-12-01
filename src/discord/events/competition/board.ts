@@ -96,6 +96,13 @@ export function boardMessage(c: Competition, state: CompetitionState, schedule: 
             custom_id: cid("start", c.id),
             disabled: ended,
           },
+          {
+            type: 2,
+            style: 2,
+            label: "See point values",
+            emoji: { name: "📋" },
+            custom_id: cid("points", c.id),
+          },
         ],
       },
     ],
@@ -126,9 +133,11 @@ export async function announceBounty(c: Competition, at: number): Promise<"poste
   const n = slotIndex(c, at);
   const slotStart = Date.parse(c.start) + n * c.bounty.everyMinutes * 60_000;
   if (n < 0 || at !== slotStart) return "skipped";
+  // Keyed by the slot's start time, not its number, so changing everyMinutes
+  // mid-way (numbers restart lower) can't silence announcements.
   const claimed = await updateState(c.id, (s) => {
-    if (!s.board || (s.announcedSlot ?? -1) >= n) return { save: false, result: false };
-    s.announcedSlot = n;
+    if (!s.board || (s.announcedFrom ?? 0) >= slotStart) return { save: false, result: false };
+    s.announcedFrom = slotStart;
     return { save: true, result: true };
   });
   if (!claimed) return "skipped";

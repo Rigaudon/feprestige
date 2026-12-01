@@ -67,10 +67,10 @@ const DROP_RACE_TEST: Competition = {
   approverRoles: [...RANK_REQUEST_ROLE_IDS, "1577449196464635994"],
   // Moderator, Co-Owner, Staff may adjust points with /competition.
   adminRoles: [...RANK_REQUEST_ROLE_IDS],
-  // Rotating bounty: a new raid + 3 bosses every 5 minutes for testing (the
+  // Rotating bounty: a new raid + 3 bosses every 30 minutes for testing (the
   // real competition will likely use 180 = every 3 hours); their drops score
-  // ×1.5. Seeded schedule — freeze this block and the womKeys once launched.
-  bounty: { everyMinutes: 5, multiplier: 1.5, bosses: 3 },
+  // ×1.5. Seeded schedule — freeze this block and the drop list once launched.
+  bounty: { everyMinutes: 30, multiplier: 1.5, bosses: 3 },
   // The real drop list (from the organisers' sheet), so the dry run exercises it.
   bosses: PRESTIGE_HUNT_BOSSES,
 };

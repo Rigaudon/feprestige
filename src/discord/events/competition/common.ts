@@ -4,7 +4,7 @@
 import { discordFetch } from "../../client";
 import { GUILD_ID } from "../../applications/config";
 import type { Handled, Interaction } from "../../applications/interactions";
-import type { RoleRef } from "./types";
+import type { Boss, Competition, RoleRef } from "./types";
 
 export const COMPETITION_PREFIX = "comp:";
 
@@ -103,4 +103,28 @@ export function followUp(i: CompInteraction, content: string) {
   return discordFetch(`/webhooks/${i.application_id}/${i.token}`, {
     body: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] } },
   });
+}
+
+/** Sort/label name: "The Hueycoatl" files under H. */
+const sortName = (b: Boss) => b.name.replace(/^the\s+/i, "");
+
+/**
+ * The boss picker as up to 5 dropdowns (Discord's limits: 25 options per
+ * dropdown, 5 rows per message): one list if everything fits, otherwise a
+ * "Raids" dropdown plus the bosses A–Z split into chunks of 25, each labelled
+ * with its letter range. validate.ts guarantees it fits.
+ */
+export function bossMenus(c: Competition): { placeholder: string; bosses: Boss[] }[] {
+  const byName = (a: Boss, b: Boss) => sortName(a).localeCompare(sortName(b));
+  const raids = c.bosses.filter((b) => b.kind === "raid").sort(byName);
+  const bosses = c.bosses.filter((b) => b.kind !== "raid").sort(byName);
+  if (c.bosses.length <= 25) return [{ placeholder: "Pick a boss", bosses: [...raids, ...bosses] }];
+  const menus = raids.length ? [{ placeholder: "Raids", bosses: raids }] : [];
+  for (let n = 0; n < bosses.length; n += 25) {
+    const chunk = bosses.slice(n, n + 25);
+    const letter = (b: Boss) => sortName(b)[0].toUpperCase();
+    const range = `${letter(chunk[0])}–${letter(chunk[chunk.length - 1])}`;
+    menus.push({ placeholder: `Bosses ${range}`, bosses: chunk });
+  }
+  return menus;
 }
