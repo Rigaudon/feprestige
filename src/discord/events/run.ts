@@ -5,15 +5,16 @@
 //
 // The same tick keeps competition boards current: at each bounty slot boundary
 // (and at the start/end) it re-renders the board, so the bounty rotates and the
-// Submit button closes on time without anyone touching it. Results for those
-// are reported as "board:<competition id>".
+// Submit button closes on time without anyone touching it, and announces each
+// new bounty in the submissions channel. Results for those are reported as
+// "board:<competition id>" (+ "bounty:<competition id>" when one is posted).
 //
 // Outbound-only — no Gateway, nothing always-on — so it fits the free Workers
 // tier. Events are isolated: a bad crontab or a failing post in one event is
 // reported in the result and doesn't stop the others.
 
 import { discordFetch } from "../client";
-import { refreshBoard } from "./competition/board";
+import { announceBounty, refreshBoard } from "./competition/board";
 import type { Competition } from "./competition/types";
 import { cronMatches } from "./cron";
 import { COMPETITIONS, EVENTS } from "./registry";
@@ -22,6 +23,7 @@ import type { ScheduledEvent, ScheduledPost } from "./types";
 export type EventResult =
   | { id: string; status: "posted"; messageId: string }
   | { id: string; status: "refreshed" }
+  | { id: string; status: "announced" }
   | { id: string; status: "dry-run"; content: string }
   | { id: string; status: "skipped"; reason: string }
   | { id: string; status: "error"; error: string };
@@ -119,6 +121,17 @@ export async function runDueEvents(
     results.push(await runOne(e, minute, { dryRun: Boolean(opts.dryRun), force }));
   }
   // `only` + board: refresh regardless of the minute (that's the point of asking).
-  for (const c of boards) results.push(await refreshOne(c, Boolean(opts.dryRun)));
+  for (const c of boards) {
+    results.push(await refreshOne(c, Boolean(opts.dryRun)));
+    // Scheduled ticks only — a manual refresh or dry run never announces.
+    if (opts.only || opts.dryRun) continue;
+    try {
+      if ((await announceBounty(c, minute.getTime())) === "posted") {
+        results.push({ id: `bounty:${c.id}`, status: "announced" });
+      }
+    } catch (err) {
+      results.push({ id: `bounty:${c.id}`, status: "error", error: String(err) });
+    }
+  }
   return results;
 }

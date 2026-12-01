@@ -172,7 +172,10 @@ bingo engine in `EVENTS.md`, which is designed to reuse its model — see that f
   a repeat. (Competitions don't use this kind — their bounty is a seeded schedule, below.)
 - **Competition boards ride the same tick:** `run.ts` also re-renders each launched
   competition's board at its start, its end, and every bounty slot boundary (results
-  `board:<id>`; force one with `?event=board:<id>`).
+  `board:<id>`; force one with `?event=board:<id>`), and at each boundary posts the new bounty
+  as an embed in the submissions channel (`announceBounty`; result `bounty:<id>`). Each slot is
+  announced at most once — claimed in state (`announcedSlot`) before posting — and only on
+  scheduled ticks of launched competitions (never on a forced refresh or dry run).
 - **Manual:** `POST /api/discord/events` (bearer `DISCORD_SYNC_SECRET`) with `?dryRun=1`,
   `?at=<ISO|ms>`, or `?event=<id>&force=1` (post one event now, ignoring window/cron).
 
@@ -196,13 +199,18 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   are a snowflake id or a name (case-insensitive, like the rank roles).
 - **Team = Discord role.** A member must hold exactly one team role to submit; the team is
   stored on the submission, so moving someone later doesn't move their old points.
+- **Launch locks the channels** (`competition/channels.ts`): on the board + submissions channels,
+  posting (Send Messages, threads) is denied to @everyone and stripped from every role/member
+  overwrite that allowed it; the bot gets an explicit allow; admins bypass overwrites. Who can
+  *view* is untouched, and buttons/dropdowns need no posting permission. Idempotent; it unsyncs
+  the channels from their category's permissions.
 - **One public message — the board.** `?action=launch` posts it once: title, time range + live
   countdown (`<t:…:R>` updates client-side, no
   edits needed), the current bounty + when the next one starts, team scores, and the **Submit a
   drop** button (disabled once ended). Every change after that — submission, decision,
   adjustment, bounty rotation, the end —
-  **edits that message**; nothing new is posted except submissions (in the submissions channel)
-  and `/competition adjust` notices. Re-running launch edits the saved board (re-posts only if
+  **edits that message**; nothing new is posted except submissions + bounty announcements (in
+  the submissions channel) and `/competition adjust` notices. Re-running launch edits the saved board (re-posts only if
   it was deleted); `&messageId=` adopts an existing bot message instead.
 - **Flow:** board **Submit a drop** → ephemeral boss picker (one dropdown if ≤25 entries, else
   **Raids** + **Bosses A–K / L–Z…** in 25s, sorted ignoring "The", up to 5 dropdowns) → modal (Label-wrapped item
@@ -229,8 +237,8 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   retroactively. Bounty timing is by submission time — a drop submitted after the rotation
   misses the bonus. Don't rename team/boss/item `key`s mid-event (names are free).
 - **State:** `competitions/<id>/state.json` in the `feprestige-drops` bucket (public via r2.dev,
-  like the other manifests): submissions, adjustments, the board message id (bounties are
-  derived, not stored).
+  like the other manifests): submissions, adjustments, the board message id, the last announced
+  bounty slot (bounties themselves are derived, not stored).
   Writes are etag-conditional with retry, so simultaneous clicks can't double-count or clobber.
 - **Board scores** show, per team, points, drops, top 3, bounty bonus and adjustments. Status
   changes only PATCH a submission message's `content` + `components`, never its embeds (which

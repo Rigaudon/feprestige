@@ -7,7 +7,8 @@
 // submissions (in the submissions channel) and adjustment notices.
 
 import { discordFetch } from "../../client";
-import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
+import { type BountySlot, bountyAt, scheduleFor, slotIndex } from "./bounty";
+import { lockChannels } from "./channels";
 import { GOLD, cid } from "./common";
 import { bountyMultiplier, scoreboard } from "./score";
 import { readState, updateState } from "./state";
@@ -114,11 +115,53 @@ export async function refreshBoard(c: Competition) {
   return { refreshed: true, ...scoreboard(c, state, schedule) };
 }
 
+/**
+ * Posts the bounty starting at `at` to the submissions channel, so reviewers
+ * see each rotation. Only for launched competitions, only on a slot boundary,
+ * and at most once per slot: the slot is claimed in state *before* posting, so
+ * a late or repeated tick can't double-post (a failed post is just skipped).
+ */
+export async function announceBounty(c: Competition, at: number): Promise<"posted" | "skipped"> {
+  if (!c.bounty) return "skipped";
+  const n = slotIndex(c, at);
+  const slotStart = Date.parse(c.start) + n * c.bounty.everyMinutes * 60_000;
+  if (n < 0 || at !== slotStart) return "skipped";
+  const claimed = await updateState(c.id, (s) => {
+    if (!s.board || (s.announcedSlot ?? -1) >= n) return { save: false, result: false };
+    s.announcedSlot = n;
+    return { save: true, result: true };
+  });
+  if (!claimed) return "skipped";
+  const slot = (await scheduleFor(c))[n];
+  const ts = (ms: number) => Math.floor(ms / 1000);
+  await discordFetch(`/channels/${c.channels.submissions}/messages`, {
+    body: {
+      embeds: [
+        {
+          title: `🎯 New bounty — ×${bountyMultiplier(c)} points`,
+          color: GOLD,
+          description: [
+            slot.raid ? `**Raid:** ${slot.raid.name}` : "",
+            slot.bosses.length ? `**Bosses:** ${slot.bosses.map((b) => b.name).join(", ")}` : "",
+            `-# <t:${ts(slot.from)}:t> → <t:${ts(slot.to)}:t> (ends <t:${ts(slot.to)}:R>)`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          footer: { text: c.title },
+        },
+      ],
+      allowed_mentions: { parse: [] },
+    },
+  });
+  return "posted";
+}
+
 const isNotFound = (err: unknown) => /Discord API 404/.test(String(err));
 
 /**
- * Launches (or re-launches) the board. Safe to re-run: it edits the existing
- * board instead of posting a second one. (Nothing to roll — the bounty is a
+ * Launches (or re-launches) the board. First locks the board + submissions
+ * channels so only the bot and admins can post (channels.ts). Safe to re-run:
+ * it edits the existing board instead of posting a second one. (Nothing to roll — the bounty is a
  * fixed schedule, shown from the competition start.) Which message:
  *   - `messageId` given: adopt that message (must be the bot's, in the board
  *     channel) — e.g. to reuse a message after state was lost;
@@ -126,6 +169,7 @@ const isNotFound = (err: unknown) => /Discord API 404/.test(String(err));
  *   - else a new post in the board channel.
  */
 export async function launchBoard(c: Competition, opts: { messageId?: string } = {}) {
+  const locked = await lockChannels(c);
   const [state, schedule] = await Promise.all([readState(c.id), scheduleFor(c)]);
   const body = boardMessage(c, state, schedule);
 
@@ -160,5 +204,5 @@ export async function launchBoard(c: Competition, opts: { messageId?: string } =
       return { save: true, result: null };
     });
   }
-  return { ...target, created, bounty: bountyAt(c, schedule, Date.now()) ?? null };
+  return { ...target, created, locked, bounty: bountyAt(c, schedule, Date.now()) ?? null };
 }
