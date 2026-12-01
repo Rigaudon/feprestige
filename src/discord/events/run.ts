@@ -9,6 +9,13 @@
 // new bounty in the submissions channel. Results for those are reported as
 // "board:<competition id>" (+ "bounty:<competition id>" when one is posted).
 //
+// Pre-armed: Cloudflare fires a cron somewhere in its minute (often 10–30s
+// late), so the tick for the minute BEFORE a boundary sleeps until the exact
+// boundary and does that work then — the rotation lands within ~1s of :00. The
+// boundary minute's own tick still runs as a fallback (the board re-render is
+// idempotent and announcements are deduped per slot), so a missed or failed
+// pre-arm costs only the old delay. Sleeping is wall time, not CPU time.
+//
 // Outbound-only — no Gateway, nothing always-on — so it fits the free Workers
 // tier. Events are isolated: a bad crontab or a failing post in one event is
 // reported in the result and doesn't stop the others.
@@ -84,6 +91,25 @@ function boardDue(c: Competition, minute: number): boolean {
   return (minute - start) % (c.bounty.everyMinutes * 60_000) === 0;
 }
 
+/** How far ahead a tick may sleep for a pre-armed boundary (a bit over one minute). */
+const PREARM_MAX_WAIT_MS = 65_000;
+/** Land just after the boundary, so "now" is unambiguously in the new slot. */
+const PREARM_BUFFER_MS = 250;
+
+/** Board re-render + (on scheduled ticks) the bounty announcement for `minute`. */
+async function boardWork(c: Competition, minute: number, opts: { dryRun: boolean; announce: boolean }) {
+  const results: EventResult[] = [await refreshOne(c, opts.dryRun)];
+  if (!opts.announce || opts.dryRun) return results;
+  try {
+    if ((await announceBounty(c, minute)) === "posted") {
+      results.push({ id: `bounty:${c.id}`, status: "announced" });
+    }
+  } catch (err) {
+    results.push({ id: `bounty:${c.id}`, status: "error", error: String(err) });
+  }
+  return results;
+}
+
 async function refreshOne(c: Competition, dryRun: boolean): Promise<EventResult> {
   const id = `board:${c.id}`;
   if (dryRun) return { id, status: "dry-run", content: "re-render the competition board" };
@@ -121,16 +147,26 @@ export async function runDueEvents(
     results.push(await runOne(e, minute, { dryRun: Boolean(opts.dryRun), force }));
   }
   // `only` + board: refresh regardless of the minute (that's the point of asking).
-  for (const c of boards) {
-    results.push(await refreshOne(c, Boolean(opts.dryRun)));
-    // Scheduled ticks only — a manual refresh or dry run never announces.
-    if (opts.only || opts.dryRun) continue;
-    try {
-      if ((await announceBounty(c, minute.getTime())) === "posted") {
-        results.push({ id: `bounty:${c.id}`, status: "announced" });
+  // Scheduled ticks only announce — a manual refresh or dry run never does.
+  const work = { dryRun: Boolean(opts.dryRun), announce: !opts.only };
+  for (const c of boards) results.push(...(await boardWork(c, minute.getTime(), work)));
+
+  // Pre-arm the next minute's boundaries (scheduled ticks only).
+  if (!opts.only) {
+    const next = minute.getTime() + 60_000;
+    const upcoming = COMPETITIONS.filter((c) => boardDue(c, next));
+    if (upcoming.length && opts.dryRun) {
+      for (const c of upcoming) {
+        results.push({ id: `board:${c.id}`, status: "dry-run", content: `pre-armed for ${new Date(next).toISOString()}` });
       }
-    } catch (err) {
-      results.push({ id: `bounty:${c.id}`, status: "error", error: String(err) });
+    } else if (upcoming.length) {
+      const wait = next + PREARM_BUFFER_MS - Date.now();
+      // A tick so late that the boundary has passed just runs now; skip a
+      // wildly early one (manual ?at= in the future) or a long-gone boundary
+      // (manual ?at= in the past) — the boundary's own tick covers those.
+      if (wait > PREARM_MAX_WAIT_MS || wait < -60_000) return results;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      for (const c of upcoming) results.push(...(await boardWork(c, next, { dryRun: false, announce: true })));
     }
   }
   return results;

@@ -55,18 +55,40 @@ export const cid = (...parts: string[]) => `${COMPETITION_PREFIX}${parts.join(":
 export const isAdministrator = (i: CompInteraction) =>
   (BigInt(i.member!.permissions) & ADMINISTRATOR) !== BigInt(0);
 
-export const guildRoles = () => discordFetch<Role[]>(`/guilds/${GUILD_ID}/roles`);
+export const isRoleId = (ref: RoleRef) => /^\d{17,20}$/.test(ref);
+
+// The guild's roles, cached per worker isolate for a minute: role lookups sit on
+// the hot path of button clicks (before the 3s reply), and roles rarely change.
+// Config that uses role IDs skips this fetch entirely (see roleIdOf).
+const ROLES_TTL_MS = 60_000;
+let rolesCache: { at: number; roles: Promise<Role[]> } | null = null;
+
+export function guildRoles(): Promise<Role[]> {
+  if (!rolesCache || Date.now() - rolesCache.at > ROLES_TTL_MS) {
+    const roles = discordFetch<Role[]>(`/guilds/${GUILD_ID}/roles`);
+    rolesCache = { at: Date.now(), roles };
+    // Don't cache a failure.
+    roles.catch(() => {
+      if (rolesCache?.roles === roles) rolesCache = null;
+    });
+  }
+  return rolesCache.roles;
+}
 
 export function resolveRole(roles: Role[], ref: RoleRef): Role | undefined {
-  if (/^\d{17,20}$/.test(ref)) return roles.find((r) => r.id === ref);
+  if (isRoleId(ref)) return roles.find((r) => r.id === ref);
   return roles.find((r) => !r.managed && r.name.toLowerCase() === ref.toLowerCase());
 }
 
-/** Administrator, or holds one of `refs`. */
+/** A role ref's id: free for ids, a (cached) role-list lookup for names. */
+export async function roleIdOf(ref: RoleRef): Promise<string | undefined> {
+  return isRoleId(ref) ? ref : resolveRole(await guildRoles(), ref)?.id;
+}
+
+/** Administrator, or holds one of `refs`. No Discord call when every ref is an id. */
 export async function hasAnyRole(i: CompInteraction, refs: RoleRef[]): Promise<boolean> {
   if (isAdministrator(i)) return true;
-  const roles = await guildRoles();
-  const ids = new Set(refs.map((r) => resolveRole(roles, r)?.id).filter(Boolean));
+  const ids = new Set(await Promise.all(refs.map(roleIdOf)));
   return i.member!.roles.some((r) => ids.has(r));
 }
 

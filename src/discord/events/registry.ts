@@ -55,14 +55,16 @@ const DROP_RACE_TEST: Competition = {
     board: TEST_BOARD_CHANNEL,
     submissions: TEST_SUBMISSIONS_CHANNEL,
   },
-  // Placeholder names — set the real names/roles.
+  // Role IDs, not names: a click can then check roles straight from the
+  // interaction with no Discord call (faster buttons). List them with
+  //   node --env-file=.env.local scripts/swap-discord-role.mjs roles <guild id>
   teams: [
-    { key: "a", name: "Team A", role: "Team A" },
-    { key: "b", name: "Team B", role: "Team B" },
-    { key: "c", name: "Team C", role: "Team C" },
+    { key: "a", name: "Team A", role: "1577449164269162658" },
+    { key: "b", name: "Team B", role: "1577449135622066317" },
+    { key: "c", name: "Team C", role: "1577448975756304496" },
   ],
-  // Moderator, Co-Owner, Staff + whoever holds "Team Captain".
-  approverRoles: [...RANK_REQUEST_ROLE_IDS, "Team Captain"],
+  // Moderator, Co-Owner, Staff + Team Captain.
+  approverRoles: [...RANK_REQUEST_ROLE_IDS, "1577449196464635994"],
   // Moderator, Co-Owner, Staff may adjust points with /competition.
   adminRoles: [...RANK_REQUEST_ROLE_IDS],
   // Rotating bounty: a new raid + 3 bosses every 5 minutes for testing (the

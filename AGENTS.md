@@ -175,7 +175,10 @@ bingo engine in `EVENTS.md`, which is designed to reuse its model — see that f
   `board:<id>`; force one with `?event=board:<id>`), and at each boundary posts the new bounty
   as an embed in the submissions channel (`announceBounty`; result `bounty:<id>`). Each slot is
   announced at most once — claimed in state (`announcedSlot`) before posting — and only on
-  scheduled ticks of launched competitions (never on a forced refresh or dry run).
+  scheduled ticks of launched competitions (never on a forced refresh or dry run). **Pre-armed:**
+  Cloudflare fires crons 10–30s into the minute, so the tick for the minute *before* a boundary
+  sleeps until the exact boundary (+250ms) and does that work then; the boundary's own tick still
+  runs as an idempotent fallback. (Scoring never depended on this — slots are exact times.)
 - **Manual:** `POST /api/discord/events` (bearer `DISCORD_SYNC_SECRET`) with `?dryRun=1`,
   `?at=<ISO|ms>`, or `?event=<id>&force=1` (post one event now, ignoring window/cron).
 
@@ -196,7 +199,10 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   Expert drops are listed under it). `womKeys` (WOM boss keys, per entry or per item for grouped
   entries like Dagannoth Kings) are reference data for future auto-matching only. Validated at
   load (`competition/validate.ts`: ≤25 items per entry, ≤25 raids, ≤5 picker dropdowns). Roles
-  are a snowflake id or a name (case-insensitive, like the rank roles).
+  are a snowflake id or a name (case-insensitive, like the rank roles) — **prefer ids**: role
+  checks then read the member's roles straight from the interaction with no Discord call (faster
+  buttons); names cost a role-list fetch (cached 60s per isolate). List ids with
+  `node --env-file=.env.local scripts/swap-discord-role.mjs roles <guild id>`.
 - **Team = Discord role.** A member must hold exactly one team role to submit; the team is
   stored on the submission, so moving someone later doesn't move their old points.
 - **Launch locks the channels** (`competition/channels.ts`): on the board + submissions channels,

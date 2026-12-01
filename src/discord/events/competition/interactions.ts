@@ -31,7 +31,6 @@ import {
   COMPETITION_PREFIX,
   EPHEMERAL,
   GOLD,
-  type Role,
   Response,
   cid,
   editOriginal,
@@ -39,8 +38,8 @@ import {
   followUp,
   guildRoles,
   hasAnyRole,
+  roleIdOf,
   isAdministrator,
-  resolveRole,
 } from "./common";
 import { competitionById } from "../registry";
 import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
@@ -98,8 +97,7 @@ function windowProblem(c: Competition, now = Date.now()): string | null {
 async function start(i: CompInteraction, c: Competition): Promise<Handled> {
   const closed = windowProblem(c);
   if (closed) return ephemeral(closed);
-  const [roles, bounty] = await Promise.all([guildRoles(), activeBounty(c)]);
-  const team = await teamOf(i, c, roles);
+  const [team, bounty] = await Promise.all([teamOf(i, c), activeBounty(c)]);
   if (typeof team === "string") return ephemeral(team);
 
   // One boss: straight to the form.
@@ -243,8 +241,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
     background: async () => {
       let posted: { id: string; channel_id: string } | null = null;
       try {
-        const roles = await guildRoles();
-        const team = await teamOf(i, c, roles);
+        const team = await teamOf(i, c);
         if (typeof team === "string") {
           await editOriginal(i, { content: team });
           return;
@@ -274,7 +271,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
           {
             body: {
               ...statusParts(c, sub),
-              embeds: [submissionEmbed(c, sub, score, team.role?.color, file)],
+              embeds: [submissionEmbed(c, sub, score, await teamColor(team.roleId), file)],
               allowed_mentions: { parse: [] },
             },
             files: [file],
@@ -460,16 +457,26 @@ function submissionEmbed(
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** The member's team (by role), or a message explaining why they have none. */
-async function teamOf(
-  i: CompInteraction,
-  c: Competition,
-  roles: Role[],
-): Promise<{ team: Team; role?: Role } | string> {
+/** The team role's colour for the submission embed (best effort; cached roles). */
+async function teamColor(roleId: string): Promise<number | undefined> {
+  try {
+    return (await guildRoles()).find((r) => r.id === roleId)?.color || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The member's team (by role), or a message explaining why they have none.
+ * Reads the member's roles from the interaction, so with role ids in the config
+ * this makes no Discord call.
+ */
+async function teamOf(i: CompInteraction, c: Competition): Promise<{ team: Team; roleId: string } | string> {
   const held = new Set(i.member!.roles);
-  const mine = c.teams
-    .map((team) => ({ team, role: resolveRole(roles, team.role) }))
-    .filter((t) => t.role && held.has(t.role.id));
+  const resolved = await Promise.all(
+    c.teams.map(async (team) => ({ team, roleId: (await roleIdOf(team.role)) ?? "" })),
+  );
+  const mine = resolved.filter((t) => t.roleId && held.has(t.roleId));
   if (mine.length === 1) return mine[0];
   if (mine.length === 0) {
     return `You're not on a team for **${c.title}** yet — ask staff to give you a team role.`;
