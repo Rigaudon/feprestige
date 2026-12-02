@@ -226,7 +226,9 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   **Raids** + **Bosses A–K / L–Z…** in 25s, sorted ignoring "The", up to 5 dropdowns) → modal (Label-wrapped item
   dropdown, File Upload of exactly 1 image, optional note) → the bot **re-uploads** the
   screenshot (modal upload urls expire) to the submissions channel with **Approve / Deny** →
-  decided ones get **Undo**. No DMs — the submission message shows the result. Approvers =
+  decided ones get **Undo**. No DMs: each approve / deny / undo is announced in a **reply** to the
+  submission that pings only the submitter (edits never notify). Discord only delivers that ping
+  if the submitter can view the submissions channel. Approvers =
   Administrator or an `approverRoles` role, and can't review their own submission
   (Administrators can, for testing). Bounty targets are marked 🎯 in both dropdowns and on the
   submission.

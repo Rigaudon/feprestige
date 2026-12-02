@@ -14,6 +14,7 @@
 //   [Deny]                   -> approver-only modal for an optional reason, then
 //                               the same as approve
 //   [Undo]                   -> back to pending (approve/deny buttons return)
+//   (each decision also pings the submitter in a reply to their submission)
 //
 // Approvers = Administrator or any of the competition's approverRoles, and
 // can't decide their own submission (Administrators can, for testing).
@@ -383,12 +384,44 @@ async function decide(
           return;
         }
         await refreshBoard(c);
+        await notifySubmitter(c, out.sub);
       } catch (err) {
         console.error(`[competitions] ${VERB[status]} failed`, err);
         await followUp(i, "Something went wrong saving that. Please try again.").catch(() => {});
       }
     },
   };
+}
+
+/**
+ * Pings the submitter about a decision with a reply to their submission
+ * (message edits never notify, so the status line alone wouldn't reach them).
+ * Only the submitter is pinged — not the reviewer, not via the reply. Discord
+ * only delivers a mention to someone who can view the channel, so submitters
+ * need View Channel on the submissions channel for this to reach them.
+ * Best effort: a failed ping never fails the decision.
+ */
+async function notifySubmitter(c: Competition, sub: Submission) {
+  const item = itemOf(c, sub.boss, sub.item);
+  const what = `**${item?.name ?? sub.item}**`;
+  const content =
+    sub.status === "approved"
+      ? `<@${sub.userId}> your ${what} was ✅ **approved** by <@${sub.by}>.`
+      : sub.status === "denied"
+        ? `<@${sub.userId}> your ${what} was ❌ **denied** by <@${sub.by}>` +
+          (sub.reason ? `: ${sub.reason}` : ".")
+        : `<@${sub.userId}> the decision on your ${what} was ↩️ **undone** by <@${sub.by}> — it's back in review.`;
+  try {
+    await discordFetch(`/channels/${sub.channelId}/messages`, {
+      body: {
+        content,
+        message_reference: { message_id: sub.messageId, fail_if_not_exists: false },
+        allowed_mentions: { users: [sub.userId], replied_user: false },
+      },
+    });
+  } catch (err) {
+    console.error("[competitions] submitter ping failed", err);
+  }
 }
 
 // ── Messages ─────────────────────────────────────────────────────────────────
