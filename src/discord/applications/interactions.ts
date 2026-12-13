@@ -9,7 +9,8 @@
 //   modal submit             -> deferred; create application-<user> under the
 //                               applications category (copying its permissions
 //                               + the applicant), ping the roles it grants
-//                               View Channel, post answers + calculator link
+//                               View Channel, post answers + calculator link,
+//                               and set their server nickname to the RSN answer
 //   [Close application]      -> staff-only ephemeral confirm
 //   [Yes, close]             -> move to the newest application archive (synced
 //                               to its permissions, so the applicant loses access)
@@ -256,6 +257,7 @@ function submitApplication(i: Interaction): Handled {
     background: () =>
       openRequest(i, "application", {
         rsn: (answers.rsn ?? "").trim(),
+        setNick: true,
         embeds: answerEmbeds(answers, user.global_name || user.username),
         onFailure: async () => {
           // Hand their answers back so a failure doesn't cost them the typing.
@@ -312,7 +314,13 @@ function startRankRequest(i: Interaction): Handled {
 async function openRequest(
   i: Interaction,
   kind: Kind,
-  opts: { rsn: string; embeds: Embed[]; onFailure: () => Promise<unknown> },
+  opts: {
+    rsn: string;
+    embeds: Embed[];
+    onFailure: () => Promise<unknown>;
+    /** Rename the member to `rsn` once the channel is open (applications). */
+    setNick?: boolean;
+  },
 ) {
   const user = i.member!.user;
   const k = KIND[kind];
@@ -401,12 +409,42 @@ async function openRequest(
       });
     }
 
+    if (opts.setNick) await setNickname(i, opts.rsn, channel.id);
+
     await editOriginal(i, {
       content: `Your ${k.noun} is open: <#${channel.id}> — head there for the next step.`,
     });
   } catch (err) {
     console.error(`[applications] create ${kind} failed`, err);
     await opts.onFailure().catch((e) => console.error("[applications] report failed", e));
+  }
+}
+
+/**
+ * Sets the applicant's server nickname to the RSN they gave, so staff and the
+ * rank tools see their in-game name. Best effort: Discord refuses for the
+ * server owner and for anyone whose top role is above the bot's, so a failure
+ * only leaves a note in the channel and never fails the application.
+ */
+async function setNickname(i: Interaction, rsn: string, channelId: string) {
+  // Same cleanup as the calculator (underscores -> spaces, valid RSN chars),
+  // falling back to the raw answer so an odd name still gets applied.
+  const nick = (normalizeRsn(rsn) ?? rsn.trim()).slice(0, 32);
+  const member = i.member!;
+  if (!nick || member.nick === nick) return;
+  try {
+    await discordFetch(`/guilds/${GUILD_ID}/members/${member.user.id}`, {
+      method: "PATCH",
+      body: { nick },
+    });
+  } catch (err) {
+    console.error("[applications] set nickname failed", err);
+    await discordFetch(`/channels/${channelId}/messages`, {
+      body: {
+        content: `-# Couldn't change <@${member.user.id}>'s nickname to **${nick}** — please set it by hand.`,
+        allowed_mentions: { parse: [] },
+      },
+    }).catch(() => {});
   }
 }
 
