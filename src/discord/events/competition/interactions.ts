@@ -42,6 +42,7 @@ import {
   hasAnyRole,
   roleIdOf,
   isAdministrator,
+  withRoleNames,
 } from "./common";
 import { competitionById } from "../registry";
 import { showPoints, showPointsSection } from "./points";
@@ -119,7 +120,8 @@ async function start(i: CompInteraction, c: Competition): Promise<Handled> {
         ? ` · 🎯 bounty ×${bountyMultiplier(c)}`
         : ""),
   });
-  return ephemeral(`You're submitting for **${team.team.name}**. Which boss was the drop from?`, {
+  // A role mention renders the role's live name with no fetch on the click path.
+  return ephemeral(`You're submitting for <@&${team.roleId}>. Which boss was the drop from?`, {
     components: bossMenus(c).map((menu, n) => ({
       type: 1,
       components: [
@@ -237,6 +239,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
     background: async () => {
       let posted: { id: string; channel_id: string } | null = null;
       try {
+        c = await withRoleNames(c);
         const team = await teamOf(i, c);
         if (typeof team === "string") {
           await editOriginal(i, { content: team });
@@ -521,7 +524,7 @@ async function teamOf(i: CompInteraction, c: Competition): Promise<{ team: Team;
   if (mine.length === 0) {
     return `You're not on a team for **${c.title}** yet — ask staff to give you a team role.`;
   }
-  return `You have more than one team role (${mine.map((t) => t.team.name).join(", ")}). Ask staff to fix that first.`;
+  return `You have more than one team role (${mine.map((t) => `<@&${t.roleId}>`).join(", ")}). Ask staff to fix that first.`;
 }
 
 interface ModalField {

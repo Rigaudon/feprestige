@@ -204,7 +204,10 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   checks then read the member's roles straight from the interaction with no Discord call (faster
   buttons); names cost a role-list fetch (cached 60s per isolate). List ids with
   `node --env-file=.env.local scripts/swap-discord-role.mjs roles <guild id>`.
-- **Team = Discord role.** A member must hold exactly one team role to submit; the team is
+- **Team = Discord role.** The team's **displayed name is the role's current name** (`withRoleNames`;
+  config `name` is only the fallback), so renaming a team role in Discord renames the team on the
+  next board render (`/competition refresh` to force) — no deploy. Re-run the commands
+  registration to refresh the `/competition adjust` team labels. A member must hold exactly one team role to submit; the team is
   stored on the submission, so moving someone later doesn't move their old points.
 - **Deploy (and launch) lock the channels** (`competition/channels.ts`): the per-minute events tick
   locks every not-yet-ended competition's channels on its first run after a deploy that adds the

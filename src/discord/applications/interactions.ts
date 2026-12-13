@@ -39,7 +39,7 @@ import {
 import { rankingConfig } from "../../ranking/config";
 import { normalizeRsn } from "../../ranking/temple";
 import { signLink } from "./token";
-import { COMPETITION_COMMANDS } from "../events/competition/commands";
+import { competitionCommands } from "../events/competition/commands";
 
 // ── Discord shapes (minimal, local — same convention as src/discord/types.ts) ─
 
@@ -1069,7 +1069,7 @@ export async function registerCommands() {
   const app = await discordFetch<{ id: string }>("/applications/@me");
   return discordFetch<{ name: string }[]>(
     `/applications/${app.id}/guilds/${GUILD_ID}/commands`,
-    { method: "PUT", body: [...COMMANDS, ...COMPETITION_COMMANDS] },
+    { method: "PUT", body: [...COMMANDS, ...(await competitionCommands())] },
   );
 }
 

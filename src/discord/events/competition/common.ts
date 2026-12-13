@@ -85,6 +85,28 @@ export async function roleIdOf(ref: RoleRef): Promise<string | undefined> {
   return isRoleId(ref) ? ref : resolveRole(await guildRoles(), ref)?.id;
 }
 
+/**
+ * The competition with each team's `name` replaced by its Discord role's
+ * current name, so renaming a team role in Discord renames the team everywhere
+ * (board, submissions, /competition) on the next render — no code change or
+ * deploy. Falls back to the config name if roles can't be read (or the role is
+ * gone). Costs one cached role-list fetch, so it's only used where a name is
+ * shown and a fetch is affordable (board renders, background work, commands).
+ */
+export async function withRoleNames(c: Competition): Promise<Competition> {
+  let roles: Role[];
+  try {
+    roles = await guildRoles();
+  } catch (err) {
+    console.error("[competitions] role names unavailable, using config names", err);
+    return c;
+  }
+  return {
+    ...c,
+    teams: c.teams.map((t) => ({ ...t, name: resolveRole(roles, t.role)?.name ?? t.name })),
+  };
+}
+
 /** Administrator, or holds one of `refs`. No Discord call when every ref is an id. */
 export async function hasAnyRole(i: CompInteraction, refs: RoleRef[]): Promise<boolean> {
   if (isAdministrator(i)) return true;

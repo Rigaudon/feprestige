@@ -9,7 +9,7 @@
 import { discordFetch } from "../../client";
 import { type BountySlot, bountyAt, scheduleFor, slotIndex } from "./bounty";
 import { lockChannels } from "./channels";
-import { GOLD, cid } from "./common";
+import { GOLD, cid, withRoleNames } from "./common";
 import { bountyMultiplier, scoreboard } from "./score";
 import { readState, updateState } from "./state";
 import type { Competition, CompetitionState } from "./types";
@@ -111,7 +111,8 @@ export function boardMessage(c: Competition, state: CompetitionState, schedule: 
 }
 
 /** Re-renders the board message, if the competition has been launched. */
-export async function refreshBoard(c: Competition) {
+export async function refreshBoard(config: Competition) {
+  const c = await withRoleNames(config);
   const [state, schedule] = await Promise.all([readState(c.id), scheduleFor(c)]);
   if (!state.board) return { refreshed: false, ...scoreboard(c, state, schedule) };
   const { channelId, messageId } = state.board;
@@ -177,7 +178,8 @@ const isNotFound = (err: unknown) => /Discord API 404/.test(String(err));
  *   - else the saved board, if it still exists;
  *   - else a new post in the board channel.
  */
-export async function launchBoard(c: Competition, opts: { messageId?: string } = {}) {
+export async function launchBoard(config: Competition, opts: { messageId?: string } = {}) {
+  const c = await withRoleNames(config);
   const locked = await lockChannels(c);
   const [state, schedule] = await Promise.all([readState(c.id), scheduleFor(c)]);
   const body = boardMessage(c, state, schedule);

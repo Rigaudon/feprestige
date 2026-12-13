@@ -24,6 +24,7 @@ import {
   ephemeral,
   followUp,
   hasAnyRole,
+  withRoleNames,
 } from "./common";
 import { COMPETITIONS, competitionById } from "../registry";
 import { refreshBoard } from "./board";
@@ -46,14 +47,22 @@ const eventOption = {
   })),
 };
 
-/** Every team key across competitions (validated against the chosen one on use). */
-const teamChoices = [
-  ...new Map(COMPETITIONS.flatMap((c) => c.teams).map((t) => [t.key, t.name])).entries(),
-]
-  .slice(0, 25)
-  .map(([value, name]) => ({ name, value }));
+/**
+ * Every team key across competitions (validated against the chosen one on use),
+ * labelled with the team role's current name. Baked in at registration, so
+ * re-register after renaming team roles to refresh the labels.
+ */
+async function teamChoices() {
+  const live = await Promise.all(COMPETITIONS.map(withRoleNames));
+  return [...new Map(live.flatMap((c) => c.teams).map((t) => [t.key, t.name])).entries()]
+    .slice(0, 25)
+    .map(([value, name]) => ({ name, value }));
+}
 
-export const COMPETITION_COMMANDS = [
+/** The /competition command definition (async: team choice labels come from role names). */
+export const competitionCommands = async () => buildCommands(await teamChoices());
+
+const buildCommands = (teamChoices: { name: string; value: string }[]) => [
   {
     name: COMPETITION_COMMAND,
     description: "Team competition admin (moderators)",
@@ -131,8 +140,10 @@ export async function handleCompetitionCommand(i: CompInteraction): Promise<Hand
   const sub = i.data?.options?.[0];
   const opt = (name: string) => sub?.options?.find((o) => o.name === name)?.value;
 
-  const c = pickCompetition(opt("event") as string | undefined);
-  if (typeof c === "string") return ephemeral(c);
+  const picked = pickCompetition(opt("event") as string | undefined);
+  if (typeof picked === "string") return ephemeral(picked);
+  // Team names = current role names (renamed in Discord, no deploy).
+  const c = await withRoleNames(picked);
   if (!(await hasAnyRole(i, c.adminRoles))) {
     return ephemeral("Only moderators and admins can use /competition.");
   }
@@ -280,6 +291,7 @@ export async function undoAdjustment(i: CompInteraction, c: Competition, id: num
   return {
     response: { type: Response.DEFERRED_UPDATE },
     background: async () => {
+      c = await withRoleNames(c);
       try {
         const out = await removeAdjustment(c, id, by);
         if (out.status === "missing") {
