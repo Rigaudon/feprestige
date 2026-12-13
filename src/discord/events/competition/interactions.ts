@@ -46,7 +46,7 @@ import {
 import { competitionById } from "../registry";
 import { showPoints, showPointsSection } from "./points";
 import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
-import { bountyMultiplier, isBountyTarget, itemOf, scoreOf } from "./score";
+import { bountyMultiplier, groupBonus, groupBonusLabel, isBountyTarget, itemOf, scoreOf } from "./score";
 import { refreshBoard } from "./board";
 import { updateState } from "./state";
 import type { Boss, Competition, Submission, SubmissionStatus, Team } from "./types";
@@ -196,6 +196,17 @@ async function pickBoss(
             description: "Anything reviewers should know, e.g. who was in the raid.",
             component: { type: 4, custom_id: "note", style: 1, required: false, max_length: 200 },
           },
+          // Modals allow 5 top-level components; this is the 5th.
+          ...(groupBonus(c) > 0
+            ? [
+                {
+                  type: 18,
+                  label: `Group bonus (${groupBonusLabel(c)} points)`,
+                  description: "Tick if at least one other clan member was in your group. Name them in the note.",
+                  component: { type: 23, custom_id: "group" },
+                },
+              ]
+            : []),
         ],
       },
     },
@@ -217,6 +228,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
     return ephemeral("That screenshot is too big (max ~9 MB). Try a smaller one.");
   }
   const note = fields.note?.value?.trim() || undefined;
+  const group = groupBonus(c) > 0 && fields.group?.checked === true;
   const member = i.member!;
   const userName = member.nick || member.user.global_name || member.user.username;
 
@@ -243,6 +255,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
           boss: boss.key,
           item: item.key,
           ...(note ? { note } : {}),
+          ...(group ? { group: true } : {}),
           at: Date.now(),
           channelId: c.channels.submissions,
           messageId: "",
@@ -269,7 +282,7 @@ function submit(i: CompInteraction, c: Competition, bossKey: string): Handled {
 
         await editOriginal(i, {
           content:
-            `Submitted **${item.name}** (${score.points} pts${score.bounty ? " with the 🎯 bounty bonus" : ""}) ` +
+            `Submitted **${item.name}** (${score.points} pts${bonusText(score)}) ` +
             `for **${team.team.name}**. ` +
             "A reviewer will check it; once approved it counts on the board.",
         });
@@ -459,7 +472,12 @@ function submissionEmbed(
   return {
     title:
       `${item?.name ?? sub.item} — ${score.points} pts` +
-      (score.bounty ? ` (🎯 ${score.base} ×${bountyMultiplier(c)} bounty)` : ""),
+      (score.bounty || score.group
+        ? ` (${score.base} base` +
+          (score.bounty ? ` · 🎯 ×${bountyMultiplier(c)} bounty` : "") +
+          (score.group ? ` · 👥 ${groupBonusLabel(c)} group` : "") +
+          ")"
+        : ""),
     color: color || GOLD,
     author: { name: `${sub.userName} · ${team?.name ?? sub.team}` },
     description:
@@ -472,6 +490,12 @@ function submissionEmbed(
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** " with the 🎯 bounty and 👥 group bonus" etc., for the submitter's confirmation. */
+function bonusText(score: { bounty: boolean; group: boolean }) {
+  const parts = [score.bounty && "🎯 bounty", score.group && "👥 group bonus"].filter(Boolean);
+  return parts.length ? ` with the ${parts.join(" and ")}` : "";
+}
 
 /** The team role's colour for the submission embed (best effort; cached roles). */
 async function teamColor(roleId: string): Promise<number | undefined> {
@@ -503,9 +527,11 @@ async function teamOf(i: CompInteraction, c: Competition): Promise<{ team: Team;
 interface ModalField {
   value?: string;
   values?: string[];
+  /** A Checkbox (type 23) — its `value` is a boolean. */
+  checked?: boolean;
 }
 
-/** custom_id -> {value | values} from a modal submit (Label-wrapped or action rows). */
+/** custom_id -> {value | values | checked} from a modal submit (Label-wrapped or action rows). */
 function modalFields(i: CompInteraction): Record<string, ModalField> {
   const out: Record<string, ModalField> = {};
   const walk = (node: unknown) => {
@@ -520,6 +546,7 @@ function modalFields(i: CompInteraction): Record<string, ModalField> {
     if (typeof n.custom_id === "string") {
       out[n.custom_id] = {
         ...(typeof n.value === "string" ? { value: n.value } : {}),
+        ...(typeof n.value === "boolean" ? { checked: n.value } : {}),
         ...(Array.isArray(n.values) ? { values: n.values.map(String) } : {}),
       };
     }

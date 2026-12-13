@@ -32,6 +32,9 @@ export function validateCompetitions(list: Competition[]) {
     if (c.bounty?.multiplier !== undefined && !(c.bounty.multiplier >= 1)) {
       throw new Error(`${where}: bounty.multiplier must be >= 1`);
     }
+    if (c.groupBonus !== undefined && !(c.groupBonus >= 0 && c.groupBonus <= 10)) {
+      throw new Error(`${where}: groupBonus must be a fraction >= 0 (0.25 = +25%)`);
+    }
     if (c.bounty?.bosses !== undefined && !(Number.isInteger(c.bounty.bosses) && c.bounty.bosses >= 0)) {
       throw new Error(`${where}: bounty.bosses must be a whole number >= 0`);
     }

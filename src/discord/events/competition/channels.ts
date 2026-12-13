@@ -12,6 +12,7 @@
 
 import { discordFetch } from "../../client";
 import { GUILD_ID } from "../../applications/config";
+import { updateState } from "./state";
 import type { Competition } from "./types";
 
 const bit = (n: number) => BigInt(1) << BigInt(n);
@@ -73,6 +74,10 @@ export function lockedOverwrites(current: Overwrite[], botId: string): Overwrite
   return changed ? out : null;
 }
 
+/** Identifies the channel set a lock was applied to (stored as state.lockedChannels). */
+export const lockKey = (c: Competition) =>
+  [...new Set([c.channels.board, c.channels.submissions])].sort().join(",");
+
 /** Locks the board + submissions channels; reports which ones changed. */
 export async function lockChannels(c: Competition) {
   const bot = await discordFetch<{ id: string }>("/users/@me");
@@ -86,5 +91,11 @@ export async function lockChannels(c: Competition) {
     }
     result.push({ channelId: id, changed: Boolean(next) });
   }
+  const key = lockKey(c);
+  await updateState(c.id, (s) => {
+    if (s.lockedChannels === key) return { save: false, result: null };
+    s.lockedChannels = key;
+    return { save: true, result: null };
+  });
   return result;
 }

@@ -15,6 +15,8 @@
 // Setting up a competition, after deploying:
 //   1. Create the team roles (and captain role, if used) in Discord and hand them
 //      out. Teams are matched by role name or id — see RoleRef.
+//      The board + submissions channels get locked (only the bot and admins can
+//      post) automatically by the first events tick after the deploy.
 //   2. POST /api/discord/competitions?event=<id>&action=launch  — posts the board
 //      (time range + countdown, current bounty, scores, Submit button). Every
 //      later change edits that one message.
@@ -33,6 +35,9 @@ import { validateCompetitions } from "./competition/validate";
 import { bounty } from "./kinds/bounty";
 import type { ScheduledEvent } from "./types";
 
+// The real Fe Prestige Hunt channels.
+const HUNT_BOARD_CHANNEL = "1581740288106561636";
+const HUNT_SUBMISSIONS_CHANNEL = "1581740032262279360";
 // Clan bot-test channel.
 const TEST_CHANNEL = "1572689016845766656";
 // Private dry-run channels (🧪 category: admins + bot only).
@@ -41,9 +46,8 @@ const TEST_SUBMISSIONS_CHANNEL = "1577449840382582824";
 
 // ── Competitions ─────────────────────────────────────────────────────────────
 
-// TEST: the dry run, in private test channels. Before going live, make a new
-// competition (new id, so this test's state never mixes in) with the real
-// channels, window and team names (and scoring — still to be designed).
+// TEST: the dry run, in private test channels (ended). The real event is
+// PRESTIGE_HUNT below — separate id, so this test's state never mixes in.
 const DROP_RACE_TEST: Competition = {
   id: "drop-race-test",
   title: "Fe Prestige Hunt (test)",
@@ -71,11 +75,32 @@ const DROP_RACE_TEST: Competition = {
   // real competition will likely use 180 = every 3 hours); their drops score
   // ×1.5. Seeded schedule — freeze this block and the drop list once launched.
   bounty: { everyMinutes: 30, multiplier: 1.5, bosses: 3 },
+  // "Group bonus" checkbox: +25% of base points for a drop got with at least
+  // one other clan member. Adds to the bounty (🎯 + group = ×1.75), not ×.
+  groupBonus: 0.25,
   // The real drop list (from the organisers' sheet), so the dry run exercises it.
   bosses: PRESTIGE_HUNT_BOSSES,
 };
 
-export const COMPETITIONS: Competition[] = [DROP_RACE_TEST];
+// LIVE: the real event. Same teams, roles and scoring as the dry run.
+// Once launched, freeze `start`, the bounty block and the drop list's entries
+// (see AGENTS.md) — changing them reshuffles the bounty schedule.
+const PRESTIGE_HUNT: Competition = {
+  ...DROP_RACE_TEST,
+  id: "prestige-hunt-2026",
+  title: "Fe Prestige Hunt",
+  // Dec 26 2026 8:00 AM EST → Jan 3 2027 11:59 PM EST.
+  start: "2026-12-26T08:00:00-05:00",
+  end: "2027-01-03T23:59:00-05:00",
+  channels: {
+    board: HUNT_BOARD_CHANNEL,
+    submissions: HUNT_SUBMISSIONS_CHANNEL,
+  },
+  // A new raid + 3 bosses every 3 hours; their drops score ×1.5.
+  bounty: { everyMinutes: 180, multiplier: 1.5, bosses: 3 },
+};
+
+export const COMPETITIONS: Competition[] = [DROP_RACE_TEST, PRESTIGE_HUNT];
 
 export const competitionById = (id: string) => COMPETITIONS.find((c) => c.id === id);
 

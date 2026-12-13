@@ -8,7 +8,7 @@
 import type { Handled } from "../../applications/interactions";
 import { type BountySlot, bountyAt, scheduleFor } from "./bounty";
 import { EPHEMERAL, GOLD, Response, bossMenus, cid } from "./common";
-import { bountyMultiplier, isBountyTarget } from "./score";
+import { bountyMultiplier, groupBonus, groupBonusLabel, isBountyTarget } from "./score";
 import type { Boss, Competition } from "./types";
 
 const EMBED_BUDGET = 5800; // under Discord's 6000-char per-message embed limit
@@ -28,9 +28,17 @@ function sectionEmbed(c: Competition, section: { placeholder: string; bosses: Bo
   const build = (compact: boolean) => ({
     title: `📋 Point values — ${section.placeholder === "Pick a boss" ? "all" : section.placeholder}`,
     color: GOLD,
-    description: bounty
-      ? `🎯 = in the current bounty: drops from it score ×${mult} (shown in brackets) until the next rotation.`
-      : undefined,
+    description:
+      [
+        bounty
+          ? `🎯 = in the current bounty: drops from it score ×${mult} (shown in brackets) until the next rotation.`
+          : "",
+        groupBonus(c) > 0
+          ? `👥 Group bonus: ${groupBonusLabel(c)} of the base points if at least one other clan member was in your group (adds to the bounty).`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n") || undefined,
     fields: section.bosses.slice(0, 25).map((b) => field(b, compact)),
     footer: { text: c.title },
   });

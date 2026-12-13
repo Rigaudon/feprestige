@@ -1,8 +1,13 @@
 // Scores are a fold over the state using the *current* config, so fixing an
 // item's points or the multiplier re-scores everything:
 //
-//   team points = Σ approved drops (× bounty.multiplier if the drop's entry was
-//                 in the bounty slot active when it was submitted) + Σ adjustments
+//   drop points = round(base × (1 + bounty extra + group extra))
+//     bounty extra = bounty.multiplier − 1 if the drop's entry was in the bounty
+//                    slot active when it was submitted (else 0)
+//     group extra  = groupBonus if the submitter ticked "Group bonus" (else 0)
+//   team points = Σ approved drop points + Σ adjustments
+//
+// The bonuses add, they don't compound: ×1.5 bounty + 25% group = ×1.75.
 //
 // Pure — no I/O. The bounty schedule is passed in (bounty.ts derives it).
 
@@ -12,6 +17,12 @@ import type { Competition, CompetitionState, Item, Submission } from "./types";
 export const DEFAULT_BOUNTY_MULTIPLIER = 1.5;
 
 export const bountyMultiplier = (c: Competition) => c.bounty?.multiplier ?? DEFAULT_BOUNTY_MULTIPLIER;
+
+/** Fraction added for a group drop (0 = no group bonus in this competition). */
+export const groupBonus = (c: Competition) => c.groupBonus ?? 0;
+
+/** "+25%" */
+export const groupBonusLabel = (c: Competition) => `+${Math.round(groupBonus(c) * 100)}%`;
 
 export function itemOf(c: Competition, bossKey: string, itemKey: string): Item | undefined {
   return c.bosses.find((b) => b.key === bossKey)?.items.find((i) => i.key === itemKey);
@@ -24,13 +35,21 @@ export function isBountyTarget(c: Competition, bounty: BountySlot | undefined, b
 }
 
 /**
- * A submission's points: base, or base × multiplier (rounded) if it was a
- * target of the bounty slot active when it was submitted.
+ * A submission's points: base × (1 + bounty extra + group extra), rounded.
+ * The bounty counts if the drop's entry was a target of the slot active when
+ * it was submitted; the group bonus if it was claimed (and the competition has one).
  */
 export function scoreOf(c: Competition, schedule: BountySlot[], s: Submission) {
   const base = itemOf(c, s.boss, s.item)?.points ?? 0;
   const bounty = isBountyTarget(c, bountyAt(c, schedule, s.at), s.boss);
-  return { base, bounty, points: bounty ? Math.round(base * bountyMultiplier(c)) : base };
+  const group = !!s.group && groupBonus(c) > 0;
+  return { base, bounty, group, points: pointsFor(c, base, bounty, group) };
+}
+
+/** The additive formula, shared with the form's previews. */
+export function pointsFor(c: Competition, base: number, bounty: boolean, group: boolean) {
+  const factor = 1 + (bounty ? bountyMultiplier(c) - 1 : 0) + (group ? groupBonus(c) : 0);
+  return Math.round(base * factor);
 }
 
 export interface TeamScore {
@@ -39,7 +58,7 @@ export interface TeamScore {
   /** Drop points (incl. bounty bonus) + adjustments. */
   points: number;
   drops: number;
-  /** Extra points from bounty multipliers (already included in `points`). */
+  /** Extra points from the bounty + group bonuses (already included in `points`). */
   bonus: number;
   /** Net manual adjustments (already included in `points`). */
   adjusted: number;

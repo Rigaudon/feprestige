@@ -206,7 +206,10 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   `node --env-file=.env.local scripts/swap-discord-role.mjs roles <guild id>`.
 - **Team = Discord role.** A member must hold exactly one team role to submit; the team is
   stored on the submission, so moving someone later doesn't move their old points.
-- **Launch locks the channels** (`competition/channels.ts`): on the board + submissions channels,
+- **Deploy (and launch) lock the channels** (`competition/channels.ts`): the per-minute events tick
+  locks every not-yet-ended competition's channels on its first run after a deploy that adds the
+  competition or changes its channel ids (tracked as `lockedChannels` in state; result
+  `lock:<id>`), and re-checks hourly to undo hand edits. Launch locks too. on the board + submissions channels,
   posting (Send Messages, threads) is denied to @everyone and stripped from every role/member
   overwrite that allowed it; the bot gets an explicit allow; admins bypass overwrites. Who can
   *view* is untouched, and buttons/dropdowns need no posting permission. Idempotent; it unsyncs
@@ -224,7 +227,8 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   it was deleted); `&messageId=` adopts an existing bot message instead.
 - **Flow:** board **Submit a drop** → ephemeral boss picker (one dropdown if ≤25 entries, else
   **Raids** + **Bosses A–K / L–Z…** in 25s, sorted ignoring "The", up to 5 dropdowns) → modal (Label-wrapped item
-  dropdown, File Upload of exactly 1 image, optional note) → the bot **re-uploads** the
+  dropdown, File Upload of exactly 1 image, optional note, and — if `groupBonus` is set — a
+  **Group bonus** Checkbox, the modal's 5th and last component slot) → the bot **re-uploads** the
   screenshot (modal upload urls expire) to the submissions channel with **Approve / Deny** →
   decided ones get **Undo**. No DMs: each approve / deny / undo is announced in a **reply** to the
   submission that pings only the submitter (edits never notify). Discord only delivers that ping
@@ -243,9 +247,12 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   **Freeze the bounty block, `start` and the drop list's entries (adding/removing, keys, kind)
   once launched** — changing them reshuffles every slot, past ones included (and re-scores).
   Renaming entries or changing items/points is safe. Rotating the secret would too.
-- **Scoring is a fold, never stored:** `team = Σ approved drops (× bounty.multiplier if the
-  drop's entry is in the bounty slot active when it was *submitted*) + Σ adjustments`
-  (`competition/score.ts`, pure). Changing points or the multiplier re-scores
+- **Scoring is a fold, never stored:** `drop = round(base × (1 + bounty extra + group extra))`,
+  where bounty extra = `bounty.multiplier − 1` if the drop's entry is in the bounty slot active
+  when it was *submitted*, and group extra = `groupBonus` (0.25) if the submitter ticked **Group
+  bonus** (≥1 other clan member in the group; self-claimed, stored as `group: true`, reviewers
+  deny a false claim). The bonuses **add**, not compound (🎯 + group = ×1.75).
+  `team = Σ approved drops + Σ adjustments` (`competition/score.ts`, pure). Changing points or the multiplier re-scores
   retroactively. Bounty timing is by submission time — a drop submitted after the rotation
   misses the bonus. Don't rename team/boss/item `key`s mid-event (names are free).
 - **State:** `competitions/<id>/state.json` in the `feprestige-drops` bucket (public via r2.dev,
@@ -362,8 +369,10 @@ Gateway bot on the same application would stop receiving them.
 
 - **Flow:** Apply panel button → Discord modal (`QUESTIONS`, max 5; Label components so the
   full question fits as the description — classic labels cap at 45 chars) → bot creates
-  `application-<username>` under the **applications category**, posts the answers, pings, and
-  adds an "Open rank calculator" link button → applicant sends their result from the site →
+  `application-<username>` under the **applications category**, posts the answers, pings,
+  adds an "Open rank calculator" link button, and **sets the applicant's server nickname to their
+  RSN answer** (best effort: Discord refuses for the owner / members above the bot's top role,
+  which just posts a "set it by hand" note in the channel) → applicant sends their result from the site →
   staff press **Close application** (confirm) → channel moves to the newest
   `application archive N` with room (Discord caps a category at 50; a full one spawns N+1 with
   the same permissions) and gets the archive's permissions **copied explicitly** (only

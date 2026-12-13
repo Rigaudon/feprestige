@@ -96,6 +96,14 @@ export interface Competition {
      */
     seed?: string;
   };
+  /**
+   * Turns on the "Group bonus" checkbox in the submit form: a drop got with at
+   * least one other clan member scores + this fraction of its base points
+   * (0.25 = +25%). Additive with the bounty: base × (1 + bounty extra + this),
+   * e.g. a 🎯 group drop at ×1.5 scores ×1.75. Self-claimed; reviewers check it
+   * (deny if the claim is wrong). Changing it re-scores retroactively.
+   */
+  groupBonus?: number;
 }
 
 export type SubmissionStatus = "pending" | "approved" | "denied";
@@ -110,6 +118,8 @@ export interface Submission {
   boss: string;
   item: string;
   note?: string;
+  /** Claimed the group bonus (got it with at least one other clan member). */
+  group?: boolean;
   /** Epoch ms. */
   at: number;
   channelId: string;
@@ -141,6 +151,11 @@ export interface CompetitionState {
   v: 1;
   /** The board message (set at launch), edited on every change. */
   board?: { channelId: string; messageId: string };
+  /**
+   * The channel ids (sorted, comma-joined) last locked by lockChannels, so the
+   * events tick only re-locks after a deploy changes them (plus hourly).
+   */
+  lockedChannels?: string;
   /** Start (epoch ms) of the latest bounty slot announced in the submissions channel (dedupes rotation posts). */
   announcedFrom?: number;
   submissions: Record<string, Submission>;

@@ -16,12 +16,20 @@
 // idempotent and announcements are deduped per slot), so a missed or failed
 // pre-arm costs only the old delay. Sleeping is wall time, not CPU time.
 //
+// It also keeps each not-yet-ended competition's channels locked (only the bot
+// and admins can post — competition/channels.ts): on the first tick after a
+// deploy that adds a competition or changes its channels, and hourly after that
+// to undo hand edits. So a deploy alone sets up the channel permissions; no
+// launch needed for that part. Reported as "lock:<competition id>".
+//
 // Outbound-only — no Gateway, nothing always-on — so it fits the free Workers
 // tier. Events are isolated: a bad crontab or a failing post in one event is
 // reported in the result and doesn't stop the others.
 
 import { discordFetch } from "../client";
 import { announceBounty, refreshBoard } from "./competition/board";
+import { lockChannels, lockKey } from "./competition/channels";
+import { readState } from "./competition/state";
 import type { Competition } from "./competition/types";
 import { cronMatches } from "./cron";
 import { COMPETITIONS, EVENTS } from "./registry";
@@ -31,6 +39,7 @@ export type EventResult =
   | { id: string; status: "posted"; messageId: string }
   | { id: string; status: "refreshed" }
   | { id: string; status: "announced" }
+  | { id: string; status: "locked"; changed: string[] }
   | { id: string; status: "dry-run"; content: string }
   | { id: string; status: "skipped"; reason: string }
   | { id: string; status: "error"; error: string };
@@ -122,6 +131,25 @@ async function refreshOne(c: Competition, dryRun: boolean): Promise<EventResult>
 }
 
 /**
+ * Locks a competition's channels if they aren't known to be locked (new
+ * competition or changed channel ids — i.e. right after a deploy), and once an
+ * hour regardless (cheap no-op if nothing drifted). Ended competitions are left
+ * alone. One R2 read per tick otherwise.
+ */
+async function ensureLocked(c: Competition, minute: number): Promise<EventResult | null> {
+  if (minute >= Date.parse(c.end)) return null;
+  const id = `lock:${c.id}`;
+  try {
+    const hourly = minute % 3_600_000 === 0;
+    if (!hourly && (await readState(c.id)).lockedChannels === lockKey(c)) return null;
+    const out = await lockChannels(c);
+    return { id, status: "locked", changed: out.filter((o) => o.changed).map((o) => o.channelId) };
+  } catch (err) {
+    return { id, status: "error", error: String(err) };
+  }
+}
+
+/**
  * Run every due event (and competition board refresh) for the minute containing `at`.
  * - `only`: restrict to one event id (or "board:<competition id>").
  * - `force`: ignore window + crontab (requires `only`) — for manual testing.
@@ -150,6 +178,13 @@ export async function runDueEvents(
   // Scheduled ticks only announce — a manual refresh or dry run never does.
   const work = { dryRun: Boolean(opts.dryRun), announce: !opts.only };
   for (const c of boards) results.push(...(await boardWork(c, minute.getTime(), work)));
+  // Channel locks: scheduled ticks only (not manual runs or dry runs).
+  if (!opts.only && !opts.dryRun) {
+    for (const c of COMPETITIONS) {
+      const r = await ensureLocked(c, minute.getTime());
+      if (r) results.push(r);
+    }
+  }
 
   // Pre-arm the next minute's boundaries (scheduled ticks only).
   if (!opts.only) {

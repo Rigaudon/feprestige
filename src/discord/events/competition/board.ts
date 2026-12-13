@@ -73,7 +73,7 @@ export function boardMessage(c: Competition, state: CompetitionState, schedule: 
                     .slice(0, 3)
                     .map((m) => `<@${m.userId}> ${m.points}`)
                     .join(", "),
-              t.bonus ? `Bounty bonus: +${t.bonus}` : "",
+              t.bonus ? `Bonus points (🎯 bounty / 👥 group): +${t.bonus}` : "",
               t.adjusted ? `Adjustments: ${t.adjusted > 0 ? "+" : ""}${t.adjusted}` : "",
             ]
               .filter(Boolean)
