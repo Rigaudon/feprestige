@@ -88,7 +88,7 @@ const DROP_RACE_TEST: Competition = {
 const PRESTIGE_HUNT: Competition = {
   ...DROP_RACE_TEST,
   id: "prestige-hunt-2026",
-  title: "Fe Prestige Hunt",
+  title: "Fe Prestige 2026 Winter Bingo",
   // Dec 26 2026 8:00 AM EST → Jan 3 2027 11:59 PM EST.
   start: "2026-12-26T08:00:00-05:00",
   end: "2027-01-03T23:59:00-05:00",
