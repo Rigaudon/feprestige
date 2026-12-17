@@ -386,7 +386,10 @@ async function openRequest(
         title: kind === "rank" ? "Use the rank calculator" : "Next step: rank calculator",
         color: GOLD,
         description:
-          `<@${user.id}>, open the rank calculator below. Check your stats pulled ` +
+          "**First, refresh your profile on [TempleOSRS](https://templeosrs.com) " +
+          "and wait about 5 minutes for it to sync** — the calculator reads " +
+          "Temple, so this gets you the most up-to-date rank.\n\n" +
+          `<@${user.id}>, then open the rank calculator below. Check your stats pulled ` +
           "through, tick anything it can't verify (CA tier, pets, etc.), then press " +
           `**Send to my ${k.noun}**. Your result is posted here for staff to ` +
           "review — be ready to show screenshots of anything you ticked.",
