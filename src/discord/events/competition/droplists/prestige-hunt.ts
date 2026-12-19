@@ -432,6 +432,7 @@ export const PRESTIGE_HUNT_BOSSES: Boss[] = [
     items: [
       { key: "granite-maul", name: "Granite maul", points: 6 }, // added 2026-12-13 (not on sheet)
       { key: "granite-ring", name: "Granite ring", points: 12 }, // added 2026-12-13 (not on sheet)
+      { key: "granite-gloves", name: "Granite gloves", points: 12 }, // added 2026-12-19 (not on sheet)
       { key: "granite-hammer", name: "Granite hammer", points: 18 }, // sheet 210 (11 pts); set to 18 on 2026-12-13
       { key: "black-tourmaline-core", name: "Black tourmaline core", points: 19 }, // sheet 370
       { key: "jar-of-stone", name: "Jar of stone", points: 184 }, // sheet 3680, "Jar stone"
