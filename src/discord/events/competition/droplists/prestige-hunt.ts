@@ -316,8 +316,8 @@ export const PRESTIGE_HUNT_BOSSES: Boss[] = [
       { key: "kodai-insignia", name: "Kodai insignia", points: 96 }, // sheet 1910, "Kodai"
       { key: "twisted-bow", name: "Twisted bow", points: 96 }, // sheet 1910
       { key: "olmlet", name: "Olmlet", points: 127 }, // sheet 2530
-      { key: "twisted-ancestral-colour", name: "Twisted ancestral colour kit", points: 63 }, // sheet 1250, "Twisted ancestral kit", CoX CM
-      { key: "metamorphic-dust", name: "Metamorphic dust", points: 334 }, // sheet 6670, CoX CM
+      { key: "twisted-ancestral-colour", name: "Twisted ancestral colour kit", points: 10 }, // sheet 1250, "Twisted ancestral kit", CoX CM; set to 10 on 2026-12-19
+      { key: "metamorphic-dust", name: "Metamorphic dust", points: 50 }, // sheet 6670, CoX CM; set to 50 on 2026-12-19
     ],
   },
   {
@@ -430,13 +430,13 @@ export const PRESTIGE_HUNT_BOSSES: Boss[] = [
     name: "Grotesque Guardians",
     womKeys: ["grotesque_guardians"],
     items: [
-      { key: "granite-maul", name: "Granite maul", points: 6 }, // added 2026-12-13 (not on sheet)
-      { key: "granite-ring", name: "Granite ring", points: 12 }, // added 2026-12-13 (not on sheet)
-      { key: "granite-gloves", name: "Granite gloves", points: 12 }, // added 2026-12-19 (not on sheet)
-      { key: "granite-hammer", name: "Granite hammer", points: 18 }, // sheet 210 (11 pts); set to 18 on 2026-12-13
-      { key: "black-tourmaline-core", name: "Black tourmaline core", points: 19 }, // sheet 370
-      { key: "jar-of-stone", name: "Jar of stone", points: 184 }, // sheet 3680, "Jar stone"
-      { key: "noon", name: "Noon", points: 83 }, // sheet 1660
+      { key: "granite-maul", name: "Granite maul", points: 3 }, // added 2026-12-13 (not on sheet); set to 3 on 2026-12-19
+      { key: "granite-ring", name: "Granite ring", points: 5 }, // added 2026-12-13 (not on sheet)
+      { key: "granite-gloves", name: "Granite gloves", points: 5 }, // added 2026-12-19 (not on sheet)
+      { key: "granite-hammer", name: "Granite hammer", points: 8 }, // sheet 210 (11 pts); set to 18 on 2026-12-13; set to 8 on 2026-12-19
+      { key: "black-tourmaline-core", name: "Black tourmaline core", points: 11 }, // sheet 370; set to 11 on 2026-12-19
+      { key: "jar-of-stone", name: "Jar of stone", points: 105 }, // sheet 3680, "Jar stone"; set to 105 on 2026-12-19
+      { key: "noon", name: "Noon", points: 47 }, // sheet 1660; set to 47 on 2026-12-19
     ],
   },
   {
@@ -488,8 +488,8 @@ export const PRESTIGE_HUNT_BOSSES: Boss[] = [
       { key: "noxious-point", name: "Noxious point", points: 13 }, // sheet 260
       { key: "noxious-blade", name: "Noxious blade", points: 13 }, // sheet 260
       { key: "araxyte-fang", name: "Araxyte fang", points: 13 }, // sheet 260
-      { key: "nid", name: "Nid", points: 50 }, // sheet 990
-      { key: "jar-of-venom", name: "Jar of venom", points: 66 }, // sheet 1320, "Jar venom"
+      { key: "nid", name: "Nid", points: 49 }, // sheet 990; set to 49 on 2026-12-19
+      { key: "jar-of-venom", name: "Jar of venom", points: 33 }, // sheet 1320, "Jar venom"; set to 33 on 2026-12-19
     ],
   },
   {
@@ -522,10 +522,12 @@ export const PRESTIGE_HUNT_BOSSES: Boss[] = [
     name: "Kalphite Queen",
     womKeys: ["kalphite_queen"],
     items: [
-      { key: "dragon-chainbody", name: "Dragon chainbody", points: 9 }, // added 2026-12-13 (not on sheet)
-      { key: "dragon-pickaxe", name: "Dragon pickaxe", points: 27 }, // added 2026-12-13 (not on sheet)
-      { key: "jar-of-sand", name: "Jar of sand", points: 135 }, // sheet 2700, "Jar sand"
-      { key: "kalphite-princess", name: "Kalphite princess", points: 152 }, // sheet 3040
+      { key: "dragon-chainbody", name: "Dragon chainbody", points: 3 }, // added 2026-12-13 (not on sheet); set to 3 on 2026-12-19
+      { key: "dragon-pickaxe", name: "Dragon pickaxe", points: 9 }, // added 2026-12-13 (not on sheet); set to 9 on 2026-12-19
+      { key: "kq-head", name: "Kq head", points: 3 }, // added 2026-12-19 (not on sheet)
+      { key: "dragon-2h-sword", name: "Dragon 2h sword", points: 6 }, // added 2026-12-19 (not on sheet)
+      { key: "jar-of-sand", name: "Jar of sand", points: 45 }, // sheet 2700, "Jar sand"; set to 45 on 2026-12-19
+      { key: "kalphite-princess", name: "Kalphite princess", points: 51 }, // sheet 3040; set to 51 on 2026-12-19
     ],
   },
   {
