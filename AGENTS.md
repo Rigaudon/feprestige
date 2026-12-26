@@ -264,6 +264,16 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   like the other manifests): submissions, adjustments, the board message id, the last announced
   bounty slot's start (bounties themselves are derived, not stored).
   Writes are etag-conditional with retry, so simultaneous clicks can't double-count or clobber.
+- **Secret code** (`secretCode: true`, `competition/code.ts`): at the start the bot posts the
+  organisers' code with **@here** in the board channel. That's the only automated post allowed to
+  ping (`allowed_mentions: {parse: ["everyone"]}`). **Posted once:** claimed in state
+  (`codeAnnouncedAt`) before posting, and released if the post fails. It rides the start boundary's
+  pre-armed board work, and every later scheduled tick retries it until it's posted, so a missed
+  start tick or a late launch still gets it out. It needs a launched board. **Never in the repo or
+  state** (both public): the code is the worker secret `COMPETITION_CODE_<ID>` (dashes →
+  underscores, e.g. `COMPETITION_CODE_PRESTIGE_HUNT_2026`), set before the start with
+  `npx wrangler secret put <name>` (it prompts for the value). If it's unset at the start, ticks report an error and
+  post nothing until it's set. Check it with `action=code` (below).
 - **Board scores** show, per team, points, drops, top 3, bounty bonus and adjustments. Status
   changes only PATCH a submission message's `content` + `components`, never its embeds (which
   point at the uploaded attachment).
@@ -278,7 +288,8 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
 - **Admin:** `POST /api/discord/competitions?event=<id>&action=launch[&messageId=]`,
   `...&action=refresh` (re-render + return scores), `...&action=bounties[&at=<ISO|ms>]` (the full
   bounty schedule, past and future, or the slot at a time — secret-gated because it reveals
-  future bounties). Bearer `DISCORD_SYNC_SECRET`.
+  future bounties), `...&action=code` (the secret code, or null if its secret isn't set, and
+  when it was posted). Bearer `DISCORD_SYNC_SECRET`.
 - **Screenshots live in Discord, not R2:** each is re-uploaded as an attachment on its
   submission message (≤ ~9.5 MB, the bot upload cap), so storage is free and unlimited; R2 only
   holds the small state JSON. Deleting a submission message (or the channel) deletes its proof.

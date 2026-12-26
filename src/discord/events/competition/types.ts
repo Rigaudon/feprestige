@@ -119,6 +119,13 @@ export interface Competition {
    * (deny if the claim is wrong). Changing it re-scores retroactively.
    */
   groupBonus?: number;
+  /**
+   * Posts the secret code with @here in the board channel once the competition
+   * starts. Posted once, and only if the board is launched. The code is the
+   * worker secret COMPETITION_CODE_<ID> (competition/code.ts), so it never
+   * appears in the public repo.
+   */
+  secretCode?: boolean;
 }
 
 export type SubmissionStatus = "pending" | "approved" | "denied";
@@ -173,6 +180,8 @@ export interface CompetitionState {
   lockedChannels?: string;
   /** Start (epoch ms) of the latest bounty slot announced in the submissions channel (dedupes rotation posts). */
   announcedFrom?: number;
+  /** When the secret code was posted (epoch ms). Set once; the code itself is never stored here (public). */
+  codeAnnouncedAt?: number;
   submissions: Record<string, Submission>;
   /** Keyed by String(id). */
   adjustments: Record<string, Adjustment>;
