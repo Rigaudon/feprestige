@@ -17,12 +17,13 @@ import { ThemePicker } from "./ThemePicker";
 export function Sidebar({
   settings,
   navItems,
-  extraNav = [],
+  navGroups = [],
 }: {
   settings: Settings | null;
   navItems: NavItem[];
-  // Code-driven links appended after the Sanity page tabs (e.g. WOM tabs).
-  extraNav?: { title: string; href: string }[];
+  // Code-driven links appended after the Sanity page tabs, each group under its
+  // own heading (e.g. "Events", "Clan Stats"). Empty groups are skipped.
+  navGroups?: { title: string; items: { title: string; href: string }[] }[];
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -107,21 +108,23 @@ export function Sidebar({
           ),
         )}
 
-        {extraNav.length > 0 ? (
-          <>
-            <p className="mt-4 px-3 pb-1 font-mono text-[10px] uppercase tracking-[0.25em] text-fg-subtle">
-              Clan Stats
-            </p>
-            {extraNav.map((item) =>
-              renderLink(
-                item.href,
-                item.href,
-                item.title,
-                pathname === item.href,
-              ),
-            )}
-          </>
-        ) : null}
+        {navGroups
+          .filter((group) => group.items.length > 0)
+          .map((group) => (
+            <div key={group.title} className="flex flex-col gap-1">
+              <p className="mt-4 px-3 pb-1 font-mono text-[10px] uppercase tracking-[0.25em] text-fg-subtle">
+                {group.title}
+              </p>
+              {group.items.map((item) =>
+                renderLink(
+                  item.href,
+                  item.href,
+                  item.title,
+                  pathname === item.href,
+                ),
+              )}
+            </div>
+          ))}
       </nav>
 
       <div className="flex flex-col gap-4 border-t border-border pt-4">

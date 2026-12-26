@@ -73,6 +73,17 @@ export interface Competition {
   approverRoles: RoleRef[];
   /** Who may use /competition to adjust points (besides Administrators), e.g. mods. */
   adminRoles: RoleRef[];
+  /**
+   * A public page on the site at /events/<slug>, listed under "Events" in the
+   * sidebar: live team points, the current bounty and the drop list. Omit for
+   * no page (e.g. test runs). URL only — safe to change at any time.
+   */
+  page?: {
+    /** Lowercase, digits, dashes. */
+    slug: string;
+    /** Sidebar label; defaults to `title`. */
+    navTitle?: string;
+  };
   /** Up to 25 raids and 100 bosses (the picker's dropdowns; see bossMenus). */
   bosses: Boss[];
   /**

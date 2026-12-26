@@ -8,11 +8,17 @@ const womKeyOk = (k: string) => /^[a-z0-9_]+$/.test(k);
 
 export function validateCompetitions(list: Competition[]) {
   const ids = new Set<string>();
+  const slugs = new Set<string>();
   for (const c of list) {
     const where = `competition "${c.id}"`;
     if (!/^[a-z0-9-]{1,32}$/.test(c.id)) throw new Error(`${where}: bad id`);
     if (ids.has(c.id)) throw new Error(`${where}: duplicate id`);
     ids.add(c.id);
+    if (c.page) {
+      if (!/^[a-z0-9-]{1,48}$/.test(c.page.slug)) throw new Error(`${where}: bad page slug "${c.page.slug}"`);
+      if (slugs.has(c.page.slug)) throw new Error(`${where}: duplicate page slug "${c.page.slug}"`);
+      slugs.add(c.page.slug);
+    }
     if (!(Date.parse(c.start) < Date.parse(c.end))) throw new Error(`${where}: start must be before end`);
     if (c.teams.length === 0) throw new Error(`${where}: no teams`);
     const raidCount = c.bosses.filter((b) => b.kind === "raid").length;
