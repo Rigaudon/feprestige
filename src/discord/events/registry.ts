@@ -100,6 +100,9 @@ const PRESTIGE_HUNT: Competition = {
   bounty: { everyMinutes: 180, multiplier: 1.5, bosses: 3 },
   // Public page: feprestige.com/events/winter-bingo-2026 (sidebar → Events).
   page: { slug: "winter-bingo-2026", navTitle: "Winter Bingo" },
+  // At the start, post the secret code with @here in the board channel (once).
+  // See it beforehand: POST /api/discord/competitions?event=prestige-hunt-2026&action=code
+  secretCode: true,
 };
 
 export const COMPETITIONS: Competition[] = [DROP_RACE_TEST, PRESTIGE_HUNT];

@@ -16,6 +16,12 @@
 // idempotent and announcements are deduped per slot), so a missed or failed
 // pre-arm costs only the old delay. Sleeping is wall time, not CPU time.
 //
+// Competitions with `secretCode` get their code posted (with @here) in the board
+// channel at the start, exactly once (competition/code.ts). It rides the start
+// boundary's board work, so it's pre-armed too, and every other tick retries it
+// until it's posted (a missed start tick or a late launch). Reported as
+// "code:<competition id>".
+//
 // It also keeps each not-yet-ended competition's channels locked (only the bot
 // and admins can post — competition/channels.ts): on the first tick after a
 // deploy that adds a competition or changes its channels, and hourly after that
@@ -29,6 +35,7 @@
 import { discordFetch } from "../client";
 import { announceBounty, refreshBoard } from "./competition/board";
 import { lockChannels, lockKey } from "./competition/channels";
+import { announceCode } from "./competition/code";
 import { readState } from "./competition/state";
 import type { Competition } from "./competition/types";
 import { cronMatches } from "./cron";
@@ -105,10 +112,12 @@ const PREARM_MAX_WAIT_MS = 65_000;
 /** Land just after the boundary, so "now" is unambiguously in the new slot. */
 const PREARM_BUFFER_MS = 250;
 
-/** Board re-render + (on scheduled ticks) the bounty announcement for `minute`. */
+/** Board re-render + (on scheduled ticks) the secret code and bounty announcements for `minute`. */
 async function boardWork(c: Competition, minute: number, opts: { dryRun: boolean; announce: boolean }) {
   const results: EventResult[] = [await refreshOne(c, opts.dryRun)];
   if (!opts.announce || opts.dryRun) return results;
+  const code = await codeWork(c, minute);
+  if (code) results.push(code);
   try {
     if ((await announceBounty(c, minute)) === "posted") {
       results.push({ id: `bounty:${c.id}`, status: "announced" });
@@ -117,6 +126,15 @@ async function boardWork(c: Competition, minute: number, opts: { dryRun: boolean
     results.push({ id: `bounty:${c.id}`, status: "error", error: String(err) });
   }
   return results;
+}
+
+/** Posts the competition's secret code if it's due and not posted yet; null when there's nothing to report. */
+async function codeWork(c: Competition, minute: number): Promise<EventResult | null> {
+  try {
+    return (await announceCode(c, minute)) === "posted" ? { id: `code:${c.id}`, status: "announced" } : null;
+  } catch (err) {
+    return { id: `code:${c.id}`, status: "error", error: String(err) };
+  }
 }
 
 async function refreshOne(c: Competition, dryRun: boolean): Promise<EventResult> {
@@ -178,11 +196,14 @@ export async function runDueEvents(
   // Scheduled ticks only announce — a manual refresh or dry run never does.
   const work = { dryRun: Boolean(opts.dryRun), announce: !opts.only };
   for (const c of boards) results.push(...(await boardWork(c, minute.getTime(), work)));
-  // Channel locks: scheduled ticks only (not manual runs or dry runs).
+  // Channel locks + secret code retries: scheduled ticks only (not manual runs
+  // or dry runs). Boards due this minute already tried the code in boardWork.
   if (!opts.only && !opts.dryRun) {
     for (const c of COMPETITIONS) {
       const r = await ensureLocked(c, minute.getTime());
       if (r) results.push(r);
+      const code = boards.includes(c) ? null : await codeWork(c, minute.getTime());
+      if (code) results.push(code);
     }
   }
 
