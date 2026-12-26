@@ -292,6 +292,16 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   tab, and ~1.5s after each bounty rotation — and the countdowns tick client-side, so nobody has
   to refresh. That route computes per request (R2 state + the secret-keyed schedule + cached role
   names) and only ever returns the bounty active *now*, never a future one.
+- **Icons** (`competition/icons.ts`) are hotlinked from the OSRS Wiki, derived from names: item →
+  `<Item name>.png` (inventory icon), entry → `<Entry name> icon.png` (hiscores icon). The wiki's
+  file names are case-sensitive and often capitalise where the in-game name doesn't (`Jar of
+  Swamp.png`, `Pet Snakeling.png`), and grouped entries/raids have no icon of their own, so those
+  set `icon: "<wiki file name>"` in the drop list. After editing a drop list run
+  `node scripts/check-competition-icons.mjs` (prefix `NODE_USE_ENV_PROXY=1` on the Mac): it checks
+  every icon against the wiki API, suggests files for misses, and flags images over 64px (a render
+  rather than an icon — e.g. `Gull.png` is a seagull, the pet is `Gull (pet).png`). A missing icon
+  just leaves an empty slot. Don't test wiki images with curl's fake browser UA: the wiki's bot
+  check 403s it ("Please wait"); a descriptive UA or a real browser is fine.
 
 ## Combat Achievements — `src/wiki/`
 

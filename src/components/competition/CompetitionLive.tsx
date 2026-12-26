@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { CompetitionInfo, LiveBoard } from "@/discord/events/competition/public";
@@ -109,6 +110,29 @@ function useLiveBoard(info: CompetitionInfo) {
   return { board, failed };
 }
 
+/**
+ * An OSRS Wiki icon at its natural size, capped by `box` (which also keeps
+ * names aligned if an image is missing — it just leaves the box empty).
+ */
+function WikiIcon({ src, box }: { src: string; box: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className={`grid shrink-0 place-items-center ${box}`}>
+      {failed ? null : (
+        <Image
+          src={src}
+          alt=""
+          width={32}
+          height={32}
+          unoptimized
+          onError={() => setFailed(true)}
+          className="h-auto max-h-full w-auto max-w-full object-contain"
+        />
+      )}
+    </span>
+  );
+}
+
 const card = "rounded-xl border border-border bg-surface p-6";
 const eyebrow = "mb-3 font-mono text-[11px] uppercase tracking-[0.25em] text-fg-subtle";
 
@@ -135,6 +159,7 @@ export function CompetitionLive({ info, teamCount }: { info: CompetitionInfo; te
   }, [info.entries, query]);
 
   const top = Math.max(1, ...(board?.teams.map((t) => t.points) ?? [0]));
+  const entryIcon = useMemo(() => new Map(info.entries.map((e) => [e.key, e.icon])), [info.entries]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-6 py-12 lg:px-10">
@@ -169,8 +194,9 @@ export function CompetitionLive({ info, teamCount }: { info: CompetitionInfo; te
                   {[...(bounty.raid ? [bounty.raid] : []), ...bounty.bosses].map((t) => (
                     <li
                       key={t.key}
-                      className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 font-display text-sm font-semibold text-fg"
+                      className="flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 py-1.5 pl-2 pr-3 font-display text-sm font-semibold text-fg"
                     >
+                      {entryIcon.get(t.key) ? <WikiIcon src={entryIcon.get(t.key)!} box="h-5 w-5" /> : null}
                       {t.name}
                     </li>
                   ))}
@@ -274,17 +300,19 @@ export function CompetitionLive({ info, teamCount }: { info: CompetitionInfo; te
                   key={e.key}
                   className={`rounded-xl border bg-surface p-4 ${hot ? "border-accent/60 shadow-[0_0_24px_-8px] shadow-accent/50" : "border-border"}`}
                 >
-                  <h3 className="mb-2 flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-wide text-fg">
+                  <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-wide text-fg">
+                    <WikiIcon src={e.icon} box="h-6 w-6" />
                     {hot ? <span title="In the current bounty">🎯</span> : null}
                     {e.name}
                     {e.kind === "raid" ? (
                       <span className="ml-auto font-mono text-[10px] text-fg-subtle">RAID</span>
                     ) : null}
                   </h3>
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-0.5 text-sm">
                     {e.items.map((i) => (
-                      <li key={i.key} className="flex items-baseline justify-between gap-3">
-                        <span className="text-fg-muted">{i.name}</span>
+                      <li key={i.key} className="flex items-center gap-2">
+                        <WikiIcon src={i.icon} box="h-7 w-7" />
+                        <span className="flex-1 text-fg-muted">{i.name}</span>
                         <span className="shrink-0 tabular-nums">
                           {hot ? (
                             <>

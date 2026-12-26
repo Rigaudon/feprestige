@@ -24,6 +24,8 @@ export interface Item {
   key: string;
   name: string;
   points: number;
+  /** OSRS Wiki file name for its icon, when it isn't "<name>.png" (see icons.ts). */
+  icon?: string;
   /**
    * WOM boss keys this item drops from, when its entry groups several bosses
    * (e.g. each Dagannoth Kings ring names its king). Reference data for future
@@ -41,6 +43,8 @@ export interface Boss {
    * drops under it and their WOM keys in its womKeys. Default "boss".
    */
   kind?: "raid" | "boss";
+  /** OSRS Wiki file name for its icon, when it isn't "<name> icon.png" (see icons.ts). */
+  icon?: string;
   /**
    * WOM boss keys (e.g. "zulrah", "chambers_of_xeric") this entry covers,
    * variants included. Reference data for future automatic matching

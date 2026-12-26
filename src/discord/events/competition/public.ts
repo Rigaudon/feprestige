@@ -15,6 +15,7 @@
 import { COMPETITIONS } from "../registry";
 import { bountyAt, scheduleFor } from "./bounty";
 import { withRoleNames } from "./common";
+import { bossIconFile, itemIconFile, wikiImageUrl } from "./icons";
 import { bountyMultiplier, groupBonus, pointsFor, scoreboard } from "./score";
 import { readState } from "./state";
 import type { Boss, Competition } from "./types";
@@ -33,8 +34,10 @@ export interface PublicEntry {
   key: string;
   name: string;
   kind: "raid" | "boss";
+  /** OSRS Wiki image URL (see icons.ts). */
+  icon: string;
   /** `bountyPoints` = the item's value while its entry is in the bounty. */
-  items: { key: string; name: string; points: number; bountyPoints: number }[];
+  items: { key: string; name: string; icon: string; points: number; bountyPoints: number }[];
 }
 
 export interface CompetitionInfo {
@@ -69,9 +72,11 @@ export function competitionInfo(c: Competition): CompetitionInfo {
       key: b.key,
       name: b.name,
       kind: b.kind === "raid" ? "raid" : "boss",
+      icon: wikiImageUrl(bossIconFile(b)),
       items: b.items.map((i) => ({
         key: i.key,
         name: i.name,
+        icon: wikiImageUrl(itemIconFile(i)),
         points: i.points,
         bountyPoints: pointsFor(c, i.points, true, false),
       })),
