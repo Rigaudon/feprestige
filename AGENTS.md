@@ -269,7 +269,7 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   Moderator/Co-Owner/Staff): `adjust team points reason` (negative subtracts; announced publicly
   with an **Undo** button), `adjustments` (ephemeral list with `#` ids + net per team),
   `remove id`, `refresh` (re-render the board). Optional `event` defaults to the competition
-  running now. Adjustments are kept in state (removed ones are marked, not deleted). Registered
+  running now, else the next to start, else the latest ended. Adjustments are kept in state (removed ones are marked, not deleted). Registered
   **with** `/application` in one call (`POST /api/discord/applications?action=commands`) because
   Discord's bulk register replaces every guild command — re-run it after changing teams or
   competitions in `registry.ts` (their dropdown choices are baked into the registration).

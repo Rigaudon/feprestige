@@ -119,18 +119,23 @@ const buildCommands = (teamChoices: { name: string; value: string }[]) => [
 
 // ── Handling ─────────────────────────────────────────────────────────────────
 
-/** The chosen competition, or the one running now, or the latest one that has started. */
+/**
+ * The chosen competition, else the one running now, else the next one to start
+ * (so the board can be managed before kick-off, rather than silently hitting an
+ * old finished one), else the one that ended most recently.
+ */
 function pickCompetition(eventId: string | undefined): Competition | string {
   if (eventId) return competitionById(eventId) ?? "That competition no longer exists.";
   const now = Date.now();
   const running = COMPETITIONS.filter((c) => Date.parse(c.start) <= now && now < Date.parse(c.end));
   if (running.length === 1) return running[0];
   if (running.length > 1) return "More than one competition is running — pick one with `event`.";
-  if (COMPETITIONS.length === 1) return COMPETITIONS[0];
-  const started = COMPETITIONS.filter((c) => Date.parse(c.start) <= now).sort(
-    (a, b) => Date.parse(b.start) - Date.parse(a.start),
+  const upcoming = COMPETITIONS.filter((c) => now < Date.parse(c.start)).sort(
+    (a, b) => Date.parse(a.start) - Date.parse(b.start),
   );
-  return started[0] ?? "No competition has started yet — pick one with `event`.";
+  if (upcoming.length) return upcoming[0];
+  const ended = [...COMPETITIONS].sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
+  return ended[0] ?? "There are no competitions — pick one with `event`.";
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -251,8 +256,8 @@ export async function handleCompetitionCommand(i: CompInteraction): Promise<Hand
           const out = await refreshBoard(c);
           await editOriginal(i, {
             content: out.refreshed
-              ? "Board refreshed."
-              : "This competition hasn't been launched yet (no board message).",
+              ? `Refreshed the **${c.title}** board.`
+              : `**${c.title}** hasn't been launched yet (no board message).`,
           });
         } catch (err) {
           console.error("[competitions] refresh failed", err);
