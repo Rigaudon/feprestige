@@ -101,7 +101,8 @@ const PRESTIGE_HUNT: Competition = {
   // Public page: feprestige.com/events/winter-bingo-2026 (sidebar → Events).
   page: { slug: "winter-bingo-2026", navTitle: "Winter Bingo" },
   // At the start, post the secret code with @here in the board channel (once).
-  // See it beforehand: POST /api/discord/competitions?event=prestige-hunt-2026&action=code
+  // The code is the worker secret COMPETITION_CODE_PRESTIGE_HUNT_2026 (not here:
+  // the repo is public). Check it: POST /api/discord/competitions?event=prestige-hunt-2026&action=code
   secretCode: true,
 };
 

@@ -120,11 +120,10 @@ export interface Competition {
    */
   groupBonus?: number;
   /**
-   * Posts a secret code (word + 2 digits, e.g. "Walrus47") with @here in the
-   * board channel once the competition starts, for players to show in their
-   * drop screenshots. Posted once, and only if the board is launched. The code
-   * is derived from the server secret, or set by a worker secret
-   * (competition/code.ts), so it never appears in the public repo.
+   * Posts the secret code with @here in the board channel once the competition
+   * starts. Posted once, and only if the board is launched. The code is the
+   * worker secret COMPETITION_CODE_<ID> (competition/code.ts), so it never
+   * appears in the public repo.
    */
   secretCode?: boolean;
 }

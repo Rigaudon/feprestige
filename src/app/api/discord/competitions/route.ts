@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { launchBoard, refreshBoard } from "@/discord/events/competition/board";
 import { bountyAt, bountyKeys, describeBounty, scheduleFor } from "@/discord/events/competition/bounty";
-import { codeOverrideVar, secretCode } from "@/discord/events/competition/code";
+import { codeVar, secretCode } from "@/discord/events/competition/code";
 import { readState } from "@/discord/events/competition/state";
 import { competitionById } from "@/discord/events/registry";
 
@@ -20,9 +20,8 @@ import { competitionById } from "@/discord/events/registry";
 //        The bounty schedule: every slot (past AND future — that's why it's
 //        secret-gated), or just the slot active at `at`.
 //   POST /api/discord/competitions?event=<id>&action=code
-//        The secret code the bot posts at the start (secret-gated for the same
-//        reason), whether it's overridden, and when it was posted. Works even
-//        if `secretCode` is off.
+//        The secret code the bot posts at the start (null if its worker secret
+//        isn't set — secret-gated for the same reason) and when it was posted.
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
   const secret = process.env.DISCORD_SYNC_SECRET;
@@ -66,10 +65,9 @@ export async function POST(req: NextRequest) {
       case "code": {
         const posted = (await readState(c.id)).codeAnnouncedAt;
         return NextResponse.json({
-          code: await secretCode(c),
+          code: secretCode(c) ?? null,
+          secret: codeVar(c),
           enabled: Boolean(c.secretCode),
-          overrideVar: codeOverrideVar(c),
-          overridden: Boolean(process.env[codeOverrideVar(c)]?.trim()),
           postedAt: posted ? new Date(posted).toISOString() : null,
         });
       }
