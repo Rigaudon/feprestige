@@ -1,6 +1,7 @@
 import { CursorGlow } from "@/components/CursorGlow";
 import { Sidebar } from "@/components/Sidebar";
 import { isDropsConfigured } from "@/discord/env";
+import { eventNav } from "@/discord/events/competition/public";
 import { sanityFetch } from "@/sanity/client";
 import { navQuery, settingsQuery } from "@/sanity/queries";
 import type { NavItem, Settings } from "@/sanity/types";
@@ -50,7 +51,12 @@ export default async function SiteLayout({
       <Sidebar
         settings={settings}
         navItems={navItems}
-        extraNav={[...womNav, ...dropsNav, ...rankNav]}
+        navGroups={[
+          // Discord team competitions with a public page (`page` in
+          // src/discord/events/registry.ts): live points, bounty, drop list.
+          { title: "Events", items: eventNav() },
+          { title: "Clan Stats", items: [...womNav, ...dropsNav, ...rankNav] },
+        ]}
       />
       <main className="relative z-10 min-h-screen">{children}</main>
     </div>

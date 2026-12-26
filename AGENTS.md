@@ -66,6 +66,7 @@ Studio at /admin                Next.js on Cloudflare (build-time fetch → stat
 
 ```
 src/app/(site)/       public site: layout (nav/footer), home page, [slug] tabs, drops/
+src/app/(site)/events/[event]/  public competition pages (/events/<slug>): live points, bounty, drop list
 src/app/(studio)/admin/[[...tool]]/   embedded Studio (client-only, ssr:false)
 src/app/api/revalidate/route.ts       signed Sanity webhook → revalidateTag
 src/app/api/discord/sync/route.ts     secret-gated Discord→R2 ingest (backfill/incremental/recaption)
@@ -82,6 +83,7 @@ src/app/api/rank/submit/route.ts      signed-link post of a calculator result to
 src/app/api/discord/interactions/route.ts  Discord Interactions Endpoint (apply button/modal/close)
 src/app/api/discord/applications/route.ts  secret-gated: post/edit the Apply panel
 src/app/api/discord/competitions/route.ts  secret-gated: launch / refresh a competition board
+src/app/api/competition/live/route.ts      public: a competition's team points + current bounty (polled by its page)
 src/discord/events/                   Discord events: registry.ts (scheduled posts + competitions), run cron kinds/ competition/
 src/discord/applications/             Clan applications: config (ids, questions) interactions token link verify
 sanity.config.ts sanity.cli.ts        Studio/CLI config (root)
@@ -280,6 +282,16 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
 - **Screenshots live in Discord, not R2:** each is re-uploaded as an attachment on its
   submission message (≤ ~9.5 MB, the bot upload cap), so storage is free and unlimited; R2 only
   holds the small state JSON. Deleting a submission message (or the channel) deletes its proof.
+- **Public page — `/events/<slug>`** (`competition/public.ts`, `components/competition/`): set
+  `page: {slug, navTitle?}` on a competition to give it a site page, listed under **Events** in
+  the sidebar (omit it for test runs; URL-only, safe to change). It shows time left, the current
+  bounty + time until the next one, team points (totals and drop counts only — no member names)
+  and the whole drop list with a search box (bounty entries marked 🎯 with their boosted value).
+  The page is **static** (config only, prerendered); the live part polls public
+  `GET /api/competition/live?event=<id>` — every 60s while the tab is visible, on returning to the
+  tab, and ~1.5s after each bounty rotation — and the countdowns tick client-side, so nobody has
+  to refresh. That route computes per request (R2 state + the secret-keyed schedule + cached role
+  names) and only ever returns the bounty active *now*, never a future one.
 
 ## Combat Achievements — `src/wiki/`
 
@@ -480,6 +492,9 @@ Built: Discord-native team competitions with a rotating bounty (see "Discord eve
 Planned (design only, not built): the automated **bingo engine** — a *separate* Cloudflare
 Worker at `feprestige.com/events/*`, Discord OAuth, Durable Object per event, SSE live board,
 Dink webhook ingest — designed to reuse the competition model. See `EVENTS.md`.
+**Route clash to resolve before building it:** the competition pages already live at
+`/events/<slug>` on this Worker, so the engine's Workers Route must be narrower (e.g.
+`/events/ingest/*`, `/events/api/*`) or take those pages over.
 
 Scaffold complete and verified (build/lint clean, worker ~1.2 MiB). Project id is wired.
 Not yet done: seed content in the Studio (Site Settings + a home page), add CORS origins in

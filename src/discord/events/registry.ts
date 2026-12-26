@@ -98,6 +98,8 @@ const PRESTIGE_HUNT: Competition = {
   },
   // A new raid + 3 bosses every 3 hours; their drops score ×1.5.
   bounty: { everyMinutes: 180, multiplier: 1.5, bosses: 3 },
+  // Public page: feprestige.com/events/winter-bingo-2026 (sidebar → Events).
+  page: { slug: "winter-bingo-2026", navTitle: "Winter Bingo" },
 };
 
 export const COMPETITIONS: Competition[] = [DROP_RACE_TEST, PRESTIGE_HUNT];
