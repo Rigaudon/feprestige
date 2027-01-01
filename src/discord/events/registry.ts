@@ -97,7 +97,15 @@ const PRESTIGE_HUNT: Competition = {
     submissions: HUNT_SUBMISSIONS_CHANNEL,
   },
   // A new raid + 3 bosses every 3 hours; their drops score ×1.5.
-  bounty: { everyMinutes: 180, multiplier: 1.5, bosses: 3 },
+  // Final stretch: 6 bosses per bounty from the Jan 1 11 PM EST slot (the one
+  // containing "48 hours before the end", so the whole last 48h gets 6). Added
+  // mid-event before that slot, so every earlier bounty is unchanged (bounty.ts).
+  bounty: {
+    everyMinutes: 180,
+    multiplier: 1.5,
+    bosses: 3,
+    phases: [{ from: "2027-01-01T23:00:00-05:00", bosses: 6 }],
+  },
   // Public page: feprestige.com/events/winter-bingo-2026 (sidebar → Events).
   page: { slug: "winter-bingo-2026", navTitle: "Winter Bingo" },
   // At the start, post the secret code with @here in the board channel (once).

@@ -251,7 +251,11 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   "bounty:v1:<id>:<seed>")** because the repo is public: the code alone can't predict bounties.
   **Freeze the bounty block, `start` and the drop list's entries (adding/removing, keys, kind)
   once launched** — changing them reshuffles every slot, past ones included (and re-scores).
-  Renaming entries or changing items/points is safe. Rotating the secret would too.
+  Renaming entries or changing items/points is safe. Rotating the secret would also reshuffle every slot.
+  **The one safe mid-event bounty change is appending a `bounty.phases` entry** (`{from, bosses}`,
+  e.g. 6 bosses for the final 48h): slots before `from` consume the same draws and come out
+  identical. `from` must be a slot boundary (validated), and the phase must be **deployed before
+  `from`**, or the slots it now covers get reshuffled and re-scored.
 - **Scoring is a fold, never stored:** `drop = round(base × (1 + bounty extra + group extra))`,
   where bounty extra = `bounty.multiplier − 1` if the drop's entry is in the bounty slot active
   when it was *submitted*, and group extra = `groupBonus` (0.25) if the submitter ticked **Group
