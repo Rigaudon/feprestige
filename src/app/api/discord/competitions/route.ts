@@ -3,7 +3,6 @@ import { type NextRequest, NextResponse } from "next/server";
 import { launchBoard, refreshBoard } from "@/discord/events/competition/board";
 import { bountyAt, bountyKeys, describeBounty, scheduleFor } from "@/discord/events/competition/bounty";
 import { codeVar, secretCode } from "@/discord/events/competition/code";
-import { buildRecap, postRecap } from "@/discord/events/competition/recap";
 import { readState } from "@/discord/events/competition/state";
 import { competitionById } from "@/discord/events/registry";
 
@@ -23,11 +22,6 @@ import { competitionById } from "@/discord/events/registry";
 //   POST /api/discord/competitions?event=<id>&action=code
 //        The secret code the bot posts at the start (null if its worker secret
 //        isn't set — secret-gated for the same reason) and when it was posted.
-//   POST /api/discord/competitions?event=<id>&action=recap[&post=1[&force=1]]
-//        The post-event recap (competition/recap.ts): stats + the message,
-//        previewed without posting. &post=1 posts it in the board channel, or
-//        edits the recap posted before. Posting is refused before the end or
-//        while submissions are pending review, unless &force=1.
 //   Authorization: Bearer <DISCORD_SYNC_SECRET>
 export async function POST(req: NextRequest) {
   const secret = process.env.DISCORD_SYNC_SECRET;
@@ -76,24 +70,6 @@ export async function POST(req: NextRequest) {
           enabled: Boolean(c.secretCode),
           postedAt: posted ? new Date(posted).toISOString() : null,
         });
-      }
-      case "recap": {
-        if (q.get("post") !== "1") {
-          const { stats, message } = await buildRecap(c);
-          return NextResponse.json({ posted: false, stats, message });
-        }
-        if (q.get("force") !== "1") {
-          const { stats } = await buildRecap(c);
-          const why = !stats.ended
-            ? "the competition hasn't ended"
-            : stats.totals.pending
-              ? `${stats.totals.pending} submission(s) are still pending review`
-              : null;
-          if (why) {
-            return NextResponse.json({ message: `Not posted: ${why}. Add &force=1 to post anyway.` }, { status: 409 });
-          }
-        }
-        return NextResponse.json({ posted: true, ...(await postRecap(c)) });
       }
     }
     return NextResponse.json({ message: "Unknown action" }, { status: 400 });

@@ -294,14 +294,6 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   bounty schedule, past and future, or the slot at a time — secret-gated because it reveals
   future bounties), `...&action=code` (the secret code, or null if its secret isn't set, and
   when it was posted). Bearer `DISCORD_SYNC_SECRET`.
-- **Post-event recap** (`competition/recap.ts`): `...&action=recap` previews a two-embed stats
-  message (standings + MVPs, top 10 scorers, highlights such as biggest drop, most drops,
-  bounty hunter and most common drop, then how often each raid/boss was rolled, what paid out
-  and what never did, and the best bounty slot). It's computed like the board and never
-  stored. `&post=1` posts it in the board channel, or edits the recap posted before (id saved
-  as `recap` in state). Posting is refused before the end or while submissions are pending, unless
-  `&force=1`. It isn't automatic because reviews carry on after the end. Before the end it only counts started slots,
-  so a preview never reveals a future bounty.
 - **Screenshots live in Discord, not R2:** each is re-uploaded as an attachment on its
   submission message (≤ ~9.5 MB, the bot upload cap), so storage is free and unlimited; R2 only
   holds the small state JSON. Deleting a submission message (or the channel) deletes its proof.
