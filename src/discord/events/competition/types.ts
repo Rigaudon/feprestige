@@ -182,6 +182,8 @@ export interface CompetitionState {
   v: 1;
   /** The board message (set at launch), edited on every change. */
   board?: { channelId: string; messageId: string };
+  /** The post-event recap message (recap.ts), edited if the recap is posted again. */
+  recap?: { channelId: string; messageId: string };
   /**
    * The channel ids (sorted, comma-joined) last locked by lockChannels, so the
    * events tick only re-locks after a deploy changes them (plus hourly).
