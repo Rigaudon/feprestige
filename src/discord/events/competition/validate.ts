@@ -44,6 +44,21 @@ export function validateCompetitions(list: Competition[]) {
     if (c.bounty?.bosses !== undefined && !(Number.isInteger(c.bounty.bosses) && c.bounty.bosses >= 0)) {
       throw new Error(`${where}: bounty.bosses must be a whole number >= 0`);
     }
+    let lastPhase = Date.parse(c.start);
+    for (const p of c.bounty?.phases ?? []) {
+      const from = Date.parse(p.from);
+      const every = c.bounty!.everyMinutes * 60_000;
+      if (!(from > lastPhase && from < Date.parse(c.end))) {
+        throw new Error(`${where}: bounty phase "${p.from}" must be after start and the previous phase, and before end`);
+      }
+      if ((from - Date.parse(c.start)) % every !== 0) {
+        throw new Error(`${where}: bounty phase "${p.from}" must fall on a slot boundary (start + a multiple of everyMinutes)`);
+      }
+      if (!(Number.isInteger(p.bosses) && p.bosses >= 0)) {
+        throw new Error(`${where}: bounty phase "${p.from}": bosses must be a whole number >= 0`);
+      }
+      lastPhase = from;
+    }
     const unique = (keys: string[], what: string) => {
       for (const k of keys) if (!keyOk(k)) throw new Error(`${where}: bad ${what} key "${k}"`);
       if (new Set(keys).size !== keys.length) throw new Error(`${where}: duplicate ${what} key`);

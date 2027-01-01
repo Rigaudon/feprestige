@@ -251,7 +251,11 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   "bounty:v1:<id>:<seed>")** because the repo is public: the code alone can't predict bounties.
   **Freeze the bounty block, `start` and the drop list's entries (adding/removing, keys, kind)
   once launched** — changing them reshuffles every slot, past ones included (and re-scores).
-  Renaming entries or changing items/points is safe. Rotating the secret would too.
+  Renaming entries or changing items/points is safe. Rotating the secret would also reshuffle every slot.
+  **The one safe mid-event bounty change is appending a `bounty.phases` entry** (`{from, bosses}`,
+  e.g. 6 bosses for the final 48h): slots before `from` consume the same draws and come out
+  identical. `from` must be a slot boundary (validated), and the phase must be **deployed before
+  `from`**, or the slots it now covers get reshuffled and re-scored.
 - **Scoring is a fold, never stored:** `drop = round(base × (1 + bounty extra + group extra))`,
   where bounty extra = `bounty.multiplier − 1` if the drop's entry is in the bounty slot active
   when it was *submitted*, and group extra = `groupBonus` (0.25) if the submitter ticked **Group
@@ -290,6 +294,14 @@ starting `comp:` and the `/competition` command are routed here by `api/discord/
   bounty schedule, past and future, or the slot at a time — secret-gated because it reveals
   future bounties), `...&action=code` (the secret code, or null if its secret isn't set, and
   when it was posted). Bearer `DISCORD_SYNC_SECRET`.
+- **Post-event recap** (`competition/recap.ts`): `...&action=recap` previews a two-embed stats
+  message (standings + MVPs, top 10 scorers, highlights such as biggest drop, most drops,
+  bounty hunter and most common drop, then how often each raid/boss was rolled, what paid out
+  and what never did, and the best bounty slot). It's computed like the board and never
+  stored. `&post=1` posts it in the board channel, or edits the recap posted before (id saved
+  as `recap` in state). Posting is refused before the end or while submissions are pending, unless
+  `&force=1`. It isn't automatic because reviews carry on after the end. Before the end it only counts started slots,
+  so a preview never reveals a future bounty.
 - **Screenshots live in Discord, not R2:** each is re-uploaded as an attachment on its
   submission message (≤ ~9.5 MB, the bot upload cap), so storage is free and unlimited; R2 only
   holds the small state JSON. Deleting a submission message (or the channel) deletes its proof.

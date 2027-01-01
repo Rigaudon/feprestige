@@ -18,6 +18,11 @@
 // `everyMinutes`, `seed`, or `start` mid-event reshuffles every slot, past ones
 // included (and so re-scores). Freeze those once a competition launches.
 // (Renaming entries or changing items/points is safe.)
+//
+// The one safe mid-event change is appending a `phases` entry whose `from`
+// is still in the future: slots are drawn in order from one stream, so slots
+// before `from` consume exactly the same draws and come out identical. Only
+// `from` onwards differ.
 
 import type { Boss, Competition } from "./types";
 
@@ -104,6 +109,13 @@ export async function bountySeed(c: Competition, secret = process.env.DISCORD_SY
 
 const slotMs = (c: Competition) => (c.bounty?.everyMinutes ?? 0) * 60_000;
 
+/** Bosses per bounty for the slot starting at `from` (epoch ms): the latest phase at or before it, else `bosses`. */
+export function bossesAt(c: Competition, from: number): number {
+  let n = c.bounty?.bosses ?? DEFAULT_BOUNTY_BOSSES;
+  for (const p of c.bounty?.phases ?? []) if (Date.parse(p.from) <= from) n = p.bosses;
+  return n;
+}
+
 /** Number of slots in the competition (the last may be cut short by `end`). */
 export function slotCount(c: Competition): number {
   if (!c.bounty) return 0;
@@ -128,13 +140,13 @@ export function bountySchedule(c: Competition, seed: readonly [number, number, n
   for (let i = 0; i < 12; i++) rng();
 
   const pools = bountyPools(c);
-  const bossCount = c.bounty.bosses ?? DEFAULT_BOUNTY_BOSSES;
   const start = Date.parse(c.start);
   const end = Date.parse(c.end);
   const every = slotMs(c);
   const out: BountySlot[] = [];
   let prev: BountySlot | undefined;
   for (let n = 0, count = slotCount(c); n < count; n++) {
+    const bossCount = bossesAt(c, start + n * every);
     const prevKeys = new Set([prev?.raid?.key, ...(prev?.bosses ?? []).map((b) => b.key)]);
     const fresh = (t: BountyTarget) => !prevKeys.has(t.key);
     const [raid] = samplePreferring(

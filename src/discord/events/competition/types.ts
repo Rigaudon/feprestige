@@ -106,6 +106,15 @@ export interface Competition {
     /** Bosses per bounty (plus one raid, if the list has any). Default 3. */
     bosses?: number;
     /**
+     * Later changes to `bosses`, e.g. 6 per bounty for the final 48 hours:
+     * `[{ from: "2027-01-01T23:00:00-05:00", bosses: 6 }]`. Each `from` must be
+     * a slot boundary (start + k × everyMinutes), in order. Slots are drawn in
+     * order from one stream, so a phase leaves every earlier slot untouched.
+     * Adding one mid-event is safe **only if it's deployed before its `from`**.
+     * If it's deployed after, the slots it now covers are reshuffled and re-scored.
+     */
+    phases?: { from: string; bosses: number }[];
+    /**
      * Mixed (with the competition id) into the HMAC-keyed seed. Change it to
      * get a different schedule; optional.
      */
@@ -173,6 +182,8 @@ export interface CompetitionState {
   v: 1;
   /** The board message (set at launch), edited on every change. */
   board?: { channelId: string; messageId: string };
+  /** The post-event recap message (recap.ts), edited if the recap is posted again. */
+  recap?: { channelId: string; messageId: string };
   /**
    * The channel ids (sorted, comma-joined) last locked by lockChannels, so the
    * events tick only re-locks after a deploy changes them (plus hourly).
